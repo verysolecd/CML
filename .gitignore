@@ -1,0 +1,83 @@
+# 编译 / 链接中间产物
+*.exe
+*.dll
+*.ocx
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.obj
+
+# VB6 / VBA 临时工程文件
+*.vbw
+
+# =========================
+# VBA 窗体资源
+# =========================
+
+# 设计期窗体的二进制资源文件（本项目采用运行时动态创建控件方案，不依赖 .frx）
+# 注意：Macro_menu 子目录中既有设计期窗体的 .frx 是历史遗留产物，仍由该子目录管理
+*.frx
+
+# =========================
+# CATIA 运行时文件
+# =========================
+
+# 自动保存 / 锁文件
+*.lck
+*.lock
+
+# CATIA 缓存目录
+CATTemp/
+CATCache/
+*.CATTemp
+
+# CATIA 会话临时输出
+*.CATPart.lock
+*.CATProduct.lock
+*.CATDrawing.lock
+
+# =========================
+# 备份 / 临时文件
+# =========================
+
+*.bak
+*.old
+*.backup
+*.tmp
+*.temp
+~$*
+~*
+
+# 日志
+*.log
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# macOS
+.DS_Store
+
+# VSCode 用户级配置（工作区共享的 settings.json 已通过例外纳入版本控制）
+.vscode/*
+!.vscode/settings.json
+
+# =========================
+# 工具链缓存
+# =========================
+
+# Python（如使用）
+__pycache__/
+*.pyc
+
+# Node（如使用）
+node_modules/
+
+# 打包输出
+dist/
+build/
+release/
+Macro_menu/
+Catryx/
