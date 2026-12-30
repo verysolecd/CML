@@ -1,85 +1,71 @@
-'Attribute VB_Name = "RW_6nosamebdy"
 '{GP:1}
 '{Ep:nosamebdy}
 '{Caption:计重实体去重}
 '{ControlTipText:将零件计算重量的实体清单中重复的实体删除}
 '{BackColor:1229803}
+
 Option Explicit
+
 Private Const mdlname As String = "RW_6nosamebdy"
+
 Public Sub nosamebdy()
- If Not KCL.CanExecute("ProductDocument,PartDocument") Then Exit Sub
-  Dim iprd, oprt
- If KCL.checkDocType("PartDocument") Then
-    Set oprt = CATIA.ActiveDocument.part
-    Call nosamebdy_bdylst(oprt)
-    Set PDM = Nothing
+    If Not KCL.CanExecute("ProductDocument,PartDocument") Then Exit Sub
+    If PDM Is Nothing Then Set PDM = New Cls_PDM
+
+    If KCL.checkDocType("PartDocument") Then
+        Dim oprt As Object: Set oprt = CATIA.ActiveDocument.part
+        On Error GoTo ErrHandler
+        PDM.nosamebdy_bdylst oprt
+        MsgBox "已删除重复实体。", vbInformation, "完成"
+        Exit Sub
+    End If
+
+    Set g_allPN = KCL.InitDic(vbTextCompare)
+    g_allPN.RemoveAll
+
+    If PDM.CurrentProduct Is Nothing Then Set PDM.CurrentProduct = KCL.defPrd
+    Dim iprd As Object: Set iprd = PDM.CurrentProduct
+    If Not iprd Is Nothing Then
+        On Error GoTo ErrHandler
+        Call nosamebdy_prds(iprd)
+        g_allPN.RemoveAll
+        MsgBox "已删除重复实体。", vbInformation, "完成"
+    Else
+        MsgBox "没有产品或零件，将退出。", vbInformation, "提示"
+    End If
+    g_allPN.RemoveAll
     Exit Sub
- End If
-  If PDM Is Nothing Then Set PDM = New Cls_PDM
-  Set g_allPN = KCL.InitDic(vbTextCompare): g_allPN.RemoveAll  'g_allPN 是全局变量，不需要传递
-If PDM.CurrentProduct Is Nothing Then Set PDM.CurrentProduct = KCL.defPrd
- Set iprd = PDM.CurrentProduct
- If Not iprd Is Nothing Then
-     On Error Resume Next
-            Call nosamebdy_prds(iprd)
-            g_allPN.RemoveAll
-       If Error.Number = 0 Then
-                MsgBox "已删除重复实体"
-          Else
-                MsgBox "错误，可能有实体未删除"
-                 End If
-      On Error GoTo 0
-   Else
-    MsgBox "没有产品或零件，将退出"
- End If
- g_allPN.RemoveAll
+
+ErrHandler:
+    If Not g_allPN Is Nothing Then g_allPN.RemoveAll
+    MsgBox "去重过程中发生错误：" & Err.Description, vbExclamation, "提示"
 End Sub
-Sub nosamebdy_prds(oprd)
-    Dim Product
-        If g_allPN.Exists(oprd.partNumber) = False Then
-            g_allPN(oprd.partNumber) = 1
-            Call nosamebdy_prd(oprd)
-        End If
-    If oprd.Products.count > 0 Then
-            For Each Product In oprd.Products
-                Call nosamebdy_prds(Product)
-             Next
-    End If
-End Sub
-Public Sub nosamebdy_prd(oprd)
-    Dim colls, oprt
+
+Private Sub nosamebdy_prds(ByVal oprd As Object)
+    Dim pn As String
     On Error Resume Next
-         Set oprt = oprd.ReferenceProduct.Parent.part
-        If Err.Number <> 0 Then
-            Err.Clear
-            Set oprt = Nothing
-        End If
+    pn = oprd.ReferenceProduct.partNumber
+    If pn = "" Then pn = oprd.partNumber
     On Error GoTo 0
-    If Not oprt Is Nothing Then
-        On Error Resume Next
-                Call nosamebdy_bdylst(oprt)
-                Err.Clear
-        On Error GoTo 0
+
+    If pn <> "" Then
+        If Not g_allPN.Exists(pn) Then
+            g_allPN(pn) = 1
+            Dim oprt As Object
+            On Error Resume Next
+            Set oprt = oprd.ReferenceProduct.Parent.part
+            Err.Clear
+            On Error GoTo 0
+            If Not oprt Is Nothing Then
+                PDM.nosamebdy_bdylst oprt
+            End If
+        End If
     End If
-End Sub
-Sub nosamebdy_bdylst(oprt)
-    Dim lstPara, lstbdys, colls, odic, keeplst, currObj, objkey, itm, bdy
-    Set lstPara = oprt.Parameters.RootParameterSet.ParameterSets.item("Part_info")
-    Set lstbdys = lstPara.DirectParameters.item("iBodys")
-  Set colls = lstbdys.ValueList
-    Set odic = KCL.InitDic
-    Set keeplst = KCL.InitDic
-    For Each currObj In colls
-        objkey = KCL.GetInternalName(currObj)
-        If Not odic.Exists(objkey) Then
-          odic(objkey) = 1
-          keeplst(objkey) = 1
-          End If
-     Next
-     For Each itm In colls
-      colls.Remove itm.Name
-        Next itm
-    For Each bdy In oprt.bodies
-           If keeplst.Exists(KCL.GetInternalName(bdy)) Then colls.Add bdy
-    Next
+
+    If oprd.Products.count > 0 Then
+        Dim childPrd As Object
+        For Each childPrd In oprd.Products
+            Call nosamebdy_prds(childPrd)
+        Next childPrd
+    End If
 End Sub

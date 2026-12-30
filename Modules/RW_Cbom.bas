@@ -5,13 +5,20 @@
 '{ControlTipText:一键生成BOM(标准/GX格式)及Excel修改双向同步回CATIA}
 '{BackColor:16744703}
 '------弹窗控件----------------------------------------------------
-' %UI CheckBox chk_capture   附带产品截图
-' %UI CheckBox chk_GXfmt      是否GX格式
-' %UI CheckBox chk_syncInst   回写时排序实例名
-' %UI Button btn_GenBOM       生成BOM到Excel   #1e88e5
-' %UI Button btn_SyncBOM      回写修改到结构树 #009688
+' %UI @H CheckBox chk_capture   附带产品截图
+' %UI @V Option   opt_1080p     1080P [True] // 默认 1920×1080 高清截图
+' %UI @H Option   opt_720p      720P [False] // 1280×720 标清截图
+' %UI @V CheckBox chk_GXfmt     是否GX格式
+' %UI CheckBox chk_syncInst     回写后排序实例名
+' %UI Button btn_GenBOM         生成BOM到Excel   #1e88e5
+' %UI Button btn_SyncBOM        回写修改到结构树 #009688
+
+
+
 Option Explicit
 
+Private Const std_res = 720
+Private Const HD_res = 1920
 Private mWD As Cls_DynaWD
 Private Const mdlname As String = "RW_Cbom"
 
@@ -31,8 +38,9 @@ Sub btn_GenBOM_click()
     Dim iprd As Object: Set iprd = GetActiveRootProduct()
     If iprd Is Nothing Then Exit Sub
     
-    Dim isCapture As Boolean: isCapture = GetChkState("chk_capture", False)
-    Dim isGXFmt As Boolean:   isGXFmt = GetChkState("chk_GXfmt", False)
+    Dim isCapture As Boolean: isCapture = GetCtrlBool("chk_capture", False)
+    Dim isGXFmt As Boolean:   isGXFmt = GetCtrlBool("chk_GXfmt", False)
+    Dim picWidth As Long:     picWidth = IIf(GetCtrlBool("opt_720p", False), std_res, HD_res)
 
     If PDM Is Nothing Then Set PDM = New Cls_PDM
     If XLM Is Nothing Then Set XLM = New Cls_XLM
@@ -51,12 +59,11 @@ Sub btn_GenBOM_click()
         startRow = 5: colPN = MapGX.pn: colPic = 14
         XLM.push2XL_gxbom bomlns, startRow
     End If
-        
 
-    ' 3. 按需批量插入截图
+    ' 3. 按需批量插入截图（默认 1080P 高清）
     If isCapture Then
         CATIA.StartCommand "* iso"
-        Call CapPrd(iprd)
+        Call CapPrd(iprd, picWidth)
         XLM.push2XL_pic startRow, colPN, colPic, g_Picpath
         If g_Picpath <> "" Then KCL.ClearDir (g_Picpath): g_Picpath = ""
     End If
@@ -124,7 +131,7 @@ Sub btn_SyncBOM_click()
     
     ' 5. 执行全树同步并提示结果
     If PDM Is Nothing Then Set PDM = New Cls_PDM
-    Dim isSyncInst As Boolean: isSyncInst = GetChkState("chk_syncInst", False)
+    Dim isSyncInst As Boolean: isSyncInst = GetCtrlBool("chk_syncInst", False)
     Dim resMsg As String: resMsg = PDM.SyncBomToCatia(iprd, dictSync, xlWs, uidCol, isSyncInst)
     MsgBox resMsg, vbInformation, "BOM 双向同步结果"
 End Sub
@@ -132,12 +139,12 @@ End Sub
 ' ==============================================================================
 ' 私有辅助函数（高度内聚）
 ' ==============================================================================
-Private Function GetChkState(ByVal ctrlName As String, Optional ByVal defVal As Boolean = False) As Boolean
-    GetChkState = defVal
+Private Function GetCtrlBool(ByVal ctrlName As String, Optional ByVal defVal As Boolean = False) As Boolean
+    GetCtrlBool = defVal
     If mWD Is Nothing Then Exit Function
     On Error Resume Next
-    Dim chk As Object: Set chk = mWD.GetCtrlbyname(ctrlName)
-    If Not chk Is Nothing Then GetChkState = CBool(chk.Value)
+    Dim ctrl As Object: Set ctrl = mWD.GetCtrlbyname(ctrlName)
+    If Not ctrl Is Nothing Then GetCtrlBool = CBool(ctrl.Value)
     On Error GoTo 0
 End Function
 

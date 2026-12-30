@@ -367,45 +367,110 @@ Public Function get_aPartDoc()
 End Function
 Public Function get_workPartDoc()  'in Assembly
     Set get_workPartDoc = Nothing
-    Dim oDoc: Set oDoc = CATIA.ActiveDocument
-    Dim sDocType As String: sDocType = LCase(TypeName(oDoc))
+    Dim oDoc As Document: Set oDoc = CATIA.ActiveDocument
+    Dim sDocType As String: sDocType = LCase$(TypeName(oDoc))
+    
     If sDocType = "partdocument" Then
         Set get_workPartDoc = oDoc
         Exit Function
     ElseIf sDocType <> "productdocument" Then
         Exit Function
     End If
-    Dim msel: Set msel = oDoc.Selection
+
+    Dim msel As Selection: Set msel = oDoc.Selection
+
+    ' 1. 极速通道 O(1)：直接从当前 UI 激活上下文提取 Part -> PartDocument（不清空选择集）
+    On Error Resume Next
+    Dim actPart As Object
+    Set actPart = msel.FindObject("CATIAPart")
+    If Not actPart Is Nothing Then
+        If TypeName(actPart.Parent) = "PartDocument" Then
+            Set get_workPartDoc = actPart.Parent
+            Err.Clear
+            On Error GoTo 0
+            Exit Function
+        End If
+    End If
+    Err.Clear
+    On Error GoTo 0
+
+    ' 2. 兜底通道：仅在极速通道未命中时，执行原特征检索并保护用户选区
     Dim bRestore As Boolean: bRestore = False
     Dim cachedSel() As Variant
-    Dim i As Integer
+    Dim i As Long
     If msel.count > 0 Then
         bRestore = True
         ReDim cachedSel(msel.count - 1)
         For i = 1 To msel.count
-           Set cachedSel(i - 1) = msel.item(i).Value
+            Set cachedSel(i - 1) = msel.item(i).Value
         Next
     End If
+
     msel.Clear
-    msel.Search "CATprtSearch.PartFeature,in" '"CATprtSearch.PartFeature,in"
-    Dim itemp
-    Set itemp = Nothing
+    msel.Search "CATprtSearch.PartFeature,in"
+    Dim itemp As Object: Set itemp = Nothing
     On Error Resume Next
-        If msel.count > 0 Then Set itemp = msel.item(1).LeafProduct.ReferenceProduct.Parent '.part
-        Err.Clear
+    If msel.count > 0 Then Set itemp = msel.item(1).LeafProduct.ReferenceProduct.Parent
+    Err.Clear
     On Error GoTo 0
+
     msel.Clear
     If bRestore Then
         On Error Resume Next
         For i = 0 To UBound(cachedSel)
-            If Not cachedSel(i) Is Nothing Then
-                msel.Add cachedSel(i)
-            End If
+            If Not cachedSel(i) Is Nothing Then msel.Add cachedSel(i)
         Next
+        Err.Clear
         On Error GoTo 0
     End If
     Set get_workPartDoc = itemp
 End Function
+
+
+
+
+
+'Public Function get_workPartDoc()  'in Assembly
+'    Set get_workPartDoc = Nothing
+'    Dim oDoc: Set oDoc = CATIA.ActiveDocument
+'    Dim sDocType As String: sDocType = LCase(TypeName(oDoc))
+'    If sDocType = "partdocument" Then
+'        Set get_workPartDoc = oDoc
+'        Exit Function
+'    ElseIf sDocType <> "productdocument" Then
+'        Exit Function
+'    End If
+'    Dim msel: Set msel = oDoc.Selection
+'    Dim bRestore As Boolean: bRestore = False
+'    Dim cachedSel() As Variant
+'    Dim i As Integer
+'    If msel.count > 0 Then
+'        bRestore = True
+'        ReDim cachedSel(msel.count - 1)
+'        For i = 1 To msel.count
+'           Set cachedSel(i - 1) = msel.item(i).Value
+'        Next
+'    End If
+'    msel.Clear
+'    msel.Search "CATprtSearch.PartFeature,in" '"CATprtSearch.PartFeature,in"
+'    Dim itemp
+'    Set itemp = Nothing
+'    On Error Resume Next
+'        If msel.count > 0 Then Set itemp = msel.item(1).LeafProduct.ReferenceProduct.Parent '.part
+'        Err.Clear
+'    On Error GoTo 0
+'    msel.Clear
+'    If bRestore Then
+'        On Error Resume Next
+'        For i = 0 To UBound(cachedSel)
+'            If Not cachedSel(i) Is Nothing Then
+'                msel.Add cachedSel(i)
+'            End If
+'        Next
+'        On Error GoTo 0
+'    End If
+'    Set get_workPartDoc = itemp
+'End Function
 '==========================
 'Option Explicit
 '  existWkPrt(m_Doc,m_workPrtDoc,m_prt,msel)

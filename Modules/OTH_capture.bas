@@ -1,8 +1,16 @@
+
 '{GP:6}
 '{Ep:CaptureTopath}
 '{Caption:截图到文件夹}
 '{ControlTipText:遍历产品并截图到文件夹}
 '{BackColor:16744703}
+
+' %Title 批量截图设置
+' %UI @V Option opt1080P 高清 (1920×1080) [True] //1080P高清
+' %UI @V Option opt720P  标清 (1280×720) [False] // 720P 标清
+' %UI @V Button btn_ok 开始截图 #D9EAD3 // 确认当前视角并开始遍历截图
+' %UI @V Button btn_cancel 取消 // 退出截图操作
+
 Option Explicit
 ' ==============================================================================
 ' Module: OTH_capture
@@ -17,19 +25,33 @@ Private Type CaptureSettings
     ResolutionWidth As Long
 End Type
 Private Const DEFAULT_FOCUS_FACTOR As Double = 0.75
+Private Const DEFAULT_RES_WIDTH As Long = 1920
+Private Const std_RES_WIDTH As Long = 800
 Private Const mdlname As String = "OTH_capture"
 Private m_Settings As CaptureSettings
 Private m_ProcessedPN As Object
 Private m_FirstImagePath As String
+Private m_SelectedWidth As Long
 ' ==============================================================================
 ' Public Entry Point
 ' ==============================================================================
 Public Sub CaptureTopath()
     If Not KCL.CanExecute("ProductDocument,PartDocument") Then Exit Sub
     CATIA.StartCommand ("* iso")
-    Dim response As VbMsgBoxResult
-    response = MsgBox("如要截图，请等待ISO视角调整完毕后点击确认", vbYesNo + vbExclamation, "确认截图")
-    If response <> vbYes Then Exit Sub
+
+    Dim ui As New Cls_DynaWD
+    ui.getUIcfgfromModDEC mdlname
+    ui.Show vbModal
+
+    If ui.IsCancelled Or ui.btnClicked <> "btn_ok" Then Exit Sub
+
+    Dim res As Object: Set res = ui.Results
+    If res.Exists("opt720P") And CBool(res("opt720P")) Then
+        m_SelectedWidth = std_RES_WIDTH
+    Else
+        m_SelectedWidth = DEFAULT_RES_WIDTH
+    End If
+
     CapPrd CATIA.ActiveDocument.Product
     If m_FirstImagePath <> "" Then
         KCL.SmartOPenPath KCL.ofParentPath(m_FirstImagePath)
@@ -38,11 +60,16 @@ End Sub
 ' ==============================================================================
 ' Core Execution Logic
 ' ==============================================================================
-Public Sub CapPrd(ByVal oprd As Object)
+Public Sub CapPrd(ByVal oprd As Object, Optional ByVal resWidth As Long = DEFAULT_RES_WIDTH)
     If Not KCL.CanExecute("ProductDocument,PartDocument") Then Exit Sub
     If oprd Is Nothing Then Exit Sub
+    If resWidth > 0 Then
+        m_SelectedWidth = resWidth
+    ElseIf m_SelectedWidth <= 0 Then
+        m_SelectedWidth = DEFAULT_RES_WIDTH
+    End If
     On Error GoTo ErrorHandler
-    InitializeSettings
+    InitializeSettings m_SelectedWidth
     CATIA.StartCommand ("Compass")
     KCL.CatiaFreeze True
     oprd.ApplyWorkMode 3
@@ -57,6 +84,7 @@ Public Sub CapPrd(ByVal oprd As Object)
     RecoverDisplay
     CATIA.StartCommand ("Compass")
     KCL.CatiaFreeze False
+    m_SelectedWidth = 0
     Exit Sub
 ErrorHandler:
     Dim errDesc As String: errDesc = Err.Description
@@ -65,8 +93,10 @@ ErrorHandler:
     RecoverDisplay
     CATIA.StartCommand ("Compass")
     KCL.CatiaFreeze False
+    m_SelectedWidth = 0
     On Error GoTo 0
-    MsgBox "Error in CapPrd: " & errDesc, vbCritical, mdlname
+    Dim errUI As New Cls_DynaWD
+    errUI.Alert "Error in CapPrd: " & errDesc, mdlname
 End Sub
 Private Sub CaptureRecursive(ByVal targetPrd As Object, ByVal folderPath As String)
     Dim viewer As viewer: Set viewer = CATIA.ActiveWindow.ActiveViewer
@@ -128,14 +158,14 @@ Private Sub CaptureRecursive(ByVal targetPrd As Object, ByVal folderPath As Stri
     If sel.count > 0 Then visp.SetShow 0
     sel.Clear
 End Sub
-Private Sub InitializeSettings()
+Private Sub InitializeSettings(Optional ByVal resWidth As Long = DEFAULT_RES_WIDTH)
     With m_Settings
         .BackgroundColor = Array(1, 1, 1)
         .FocusFactor = DEFAULT_FOCUS_FACTOR
         .ViewDirection = Array(-1, -1, -1)
         .RenderingMode = 1
         .AspectHeightRatio = 0.5625
-        .ResolutionWidth = 1920
+        .ResolutionWidth = resWidth
     End With
     m_FirstImagePath = ""
 End Sub

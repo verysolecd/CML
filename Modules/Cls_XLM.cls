@@ -1,3 +1,4 @@
+
 Option Explicit
 Private hdr_bom As Variant
 Private hdr_rv As Variant
@@ -6,6 +7,7 @@ Private wsEVT As Cls_WsEvt
 Private wb As Object
 Private ws As Object
 Private Const mdlname As String = "Cls_XLM"
+
 Private Sub Class_Initialize()
     On Error Resume Next
     If gws Is Nothing Then
@@ -51,20 +53,20 @@ Private Sub init_Bomhdr()
     hct = hct + 1: hdr_bom(hct) = "PN" & vbLf & "零件号"            ' 第 3 列 (C) -> MapBOM.PN
     hct = hct + 1: hdr_bom(hct) = "Nomenclature" & vbLf & "英文名称" ' 第 4 列 (D) -> MapBOM.Nom
     hct = hct + 1: hdr_bom(hct) = "Definition" & vbLf & "中文名称"   ' 第 5 列 (E) -> MapBOM.Def
-    hct = hct + 1: hdr_bom(hct) = "InstanceName" & vbLf & "实例名"   '  mapbom.inst
-    hct = hct + 1: hdr_bom(hct) = "Picture" & vbLf & "图像"             ' 第 7 列 (G)
+    hct = hct + 1: hdr_bom(hct) = "InstanceName" & vbLf & "实例名"   ' 第 6 列 (F) -> MapBOM.inst
+    hct = hct + 1: hdr_bom(hct) = "Picture" & vbLf & "图像"          ' 第 7 列 (G)
     hct = hct + 1: hdr_bom(hct) = "Quantity" & vbLf & "数量(PCS)"
-    hct = hct + 1: hdr_bom(hct) = "Weight" & vbLf & "单质量"        '
-    hct = hct + 1: hdr_bom(hct) = "sum_Weight" & vbLf & "总质量"    '
+    hct = hct + 1: hdr_bom(hct) = "Weight" & vbLf & "单质量"
+    hct = hct + 1: hdr_bom(hct) = "sum_Weight" & vbLf & "总质量"
     hct = hct + 1: hdr_bom(hct) = "Material" & vbLf & "材料"        ' -> MapBOM.Mat
     hct = hct + 1: hdr_bom(hct) = "Thickness" & vbLf & "厚度(mm)"   ' -> MapBOM.Thk
-    hct = hct + 1: hdr_bom(hct) = "UID"                             '  -> MapBOM.UID
+    hct = hct + 1: hdr_bom(hct) = "UID"                             ' -> MapBOM.UID
     hct = hct + 1: hdr_bom(hct) = "Density" & vbLf & "密度(kg/m^3)" ' -> MapBOM.Dens
-    hct = hct + 1: hdr_bom(hct) = "UTS" & vbLf & "抗拉(Mpa)"        '
-    hct = hct + 1: hdr_bom(hct) = "YS" & vbLf & "屈服(Mpa)"         '
+    hct = hct + 1: hdr_bom(hct) = "UTS" & vbLf & "抗拉(Mpa)"
+    hct = hct + 1: hdr_bom(hct) = "YS" & vbLf & "屈服(Mpa)"
     hct = hct + 1: hdr_bom(hct) = "EL" & vbLf & "延伸率(%)"
 
-    ' 2. 属性修订表 (RV) 表头（共 14 列：奇数原值，偶数修改）
+    ' 2. 属性修订表 (RV) 表头（共 15 列：奇数原值，偶数修改，末列 UID）
     ReDim hdr_rv(1 To 15): hct = 0
     hct = hct + 1: hdr_rv(hct) = "零件号" & vbLf & "Partnumber"     ' 第 1 列 (A) 原值
     hct = hct + 1: hdr_rv(hct) = "更改" & vbLf & "件号"             ' 第 2 列 (B) -> MapRV.PN
@@ -147,6 +149,7 @@ Public Sub AutoBuildColMaps()
         If InStr(txt, "实例名") > 0 Then MapGX.inst = i
     Next i
 End Sub
+
 Private Sub EnsureTargetSheet()
     On Error Resume Next
     Set xlApp = GetObject(, "Excel.Application")
@@ -172,8 +175,9 @@ Private Sub EnsureTargetSheet()
     End If
     On Error GoTo 0
 End Sub
+
 ' ==============================================================================
-' 表头设置与格式渲染
+' 表头设置与高性能批量染色渲染
 ' ==============================================================================
 Private Sub set_Header(ByVal header As Variant, Optional ByVal idxrow As Long = 2)
     Dim lastCol As Long
@@ -183,29 +187,87 @@ Private Sub set_Header(ByVal header As Variant, Optional ByVal idxrow As Long = 
         .Range(.Cells(idxrow, 1), .Cells(idxrow, lastCol)).Interior.Color = rgb(190, 190, 190)
     End With
 End Sub
-Private Sub RVbackColor()
-    Dim mapcells As Variant
-    mapcells = Array(0, MapRV.pn - 1, MapRV.nom - 1, MapRV.def - 1, _
-                     MapRV.inst - 1, MapRV.mat - 1, MapRV.dens - 1, 13, 14, MapRV.UID)
-    Dim lastRow As Long: lastRow = ws.Cells(ws.rows.count, 1).End(xlUp).row
-    Dim rowNb As Long, i As Long
-    For rowNb = 2 To lastRow
-        For i = 1 To UBound(mapcells)
-            ws.Cells(rowNb, mapcells(i)).Interior.Color = rgb(190, 190, 190)
-        Next i
-    Next rowNb
+
+' 极速整列 Union 批量染色：将 O(N*9) 次单元格 COM 调用压缩为 1 次 Range 批量赋值
+Private Sub RVbackColor(Optional ByVal knownLastRow As Long = 0)
+    Dim lastRow As Long
+    If knownLastRow > 0 Then
+        lastRow = knownLastRow
+    Else
+        lastRow = ws.Cells(ws.rows.count, 1).End(xlUp).row
+    End If
+    If lastRow < 2 Then Exit Sub
+
+    Dim cols As Variant
+    cols = Array(MapRV.pn - 1, MapRV.nom - 1, MapRV.def - 1, _
+                 MapRV.inst - 1, MapRV.mat - 1, MapRV.dens - 1, 13, 14, MapRV.UID)
+
+    Call BatchFillColsColor(2, lastRow, cols, rgb(190, 190, 190))
 End Sub
+
+' 通用多列区域单次批量染色接口（供内部及外部调用，支持任意列号集合与 RGB 颜色）
+Public Sub BatchFillColsColor(ByVal startRow As Long, ByVal endRow As Long, _
+                              ByVal colList As Variant, ByVal fillColor As Long)
+    If endRow < startRow Then Exit Sub
+    Dim unionRng As Object, colRng As Object
+    Dim i As Long, cIdx As Long
+
+    For i = LBound(colList) To UBound(colList)
+        cIdx = CLng(colList(i))
+        If cIdx > 0 Then
+            Set colRng = ws.Range(ws.Cells(startRow, cIdx), ws.Cells(endRow, cIdx))
+            If unionRng Is Nothing Then
+                Set unionRng = colRng
+            Else
+                Set unionRng = xlApp.Union(unionRng, colRng)
+            End If
+        End If
+    Next i
+
+    If Not unionRng Is Nothing Then
+        unionRng.Interior.Color = fillColor
+    End If
+End Sub
+
+' 通用隔行斑马纹批量染色接口（将偶数行合并为若干区块一次性着色）
+Public Sub ApplyZebraStriping(ByVal startRow As Long, ByVal endRow As Long, _
+                              ByVal lastCol As Long, Optional ByVal stripeColor As Long = 15921906)
+    If endRow < startRow Or lastCol < 1 Then Exit Sub
+    Dim r As Long, unionRng As Object, rowRng As Object
+    Dim batchCount As Long
+
+    For r = startRow + 1 To endRow Step 2
+        Set rowRng = ws.Range(ws.Cells(r, 1), ws.Cells(r, lastCol))
+        If unionRng Is Nothing Then
+            Set unionRng = rowRng
+        Else
+            Set unionRng = xlApp.Union(unionRng, rowRng)
+        End If
+        batchCount = batchCount + 1
+        ' 防止 Union 区域碎片过多导致 Excel COM 性能衰减，每 80 个分段提交一次
+        If batchCount >= 80 Then
+            unionRng.Interior.Color = stripeColor
+            Set unionRng = Nothing
+            batchCount = 0
+        End If
+    Next r
+
+    If Not unionRng Is Nothing Then
+        unionRng.Interior.Color = stripeColor
+    End If
+End Sub
+
 Public Sub clear_table()
     On Error Resume Next
-    ws.UsedRange.ClearContents
-    ws.Cells.Clear     ' 1. 清除所有单元格内容、公式、背景色与边框
-    ws.Cells.ClearOutline     ' 2. 清除之前 BOM 遗留的层级分组折叠线（Outline）
-    Dim shp As Object      ' 3. 清除之前截图导出的所有浮动图片对象
+    ws.Cells.Clear              ' 1. 一次性清除所有单元格内容、公式、背景色与边框
+    ws.Cells.ClearOutline       ' 2. 清除之前 BOM 遗留的层级分组折叠线（Outline）
+    Dim shp As Object           ' 3. 清除之前截图导出的所有浮动图片对象
     For Each shp In ws.shapes
         shp.Delete
     Next shp
     On Error GoTo 0
 End Sub
+
 Public Sub setxlHead(ByVal s As String)
     Select Case s
         Case "bom": Call set_Header(hdr_bom, 1)
@@ -213,58 +275,27 @@ Public Sub setxlHead(ByVal s As String)
         Case "gxbom": Call set_Header(hdr_gx, 4)
     End Select
 End Sub
+
 Public Sub freesheet()
     Set ws = Nothing
     Set gws = Nothing
     Set gwb = Nothing
     Set xlApp = Nothing
 End Sub
+
 ' ==============================================================================
-' 数据提取与注入
+' 数据提取与注入（全量二维数组内存批处理）
 ' ==============================================================================
 Public Function extract_ary() As Variant
-    Dim resultAry As Variant
-    Dim cntx As Long, cnty As Long, idrow As Long, j As Long
+    Dim cntx As Long, cnty As Long
     cntx = ws.Cells(ws.rows.count, 1).End(xlUp).row
     cnty = UBound(hdr_rv) - LBound(hdr_rv) + 1
-    ReDim resultAry(1 To cntx, 1 To cnty)
-    For idrow = 2 To cntx
-        Dim tempArr As Variant
-        tempArr = ws.rows(idrow).Resize(1, cnty).Value
-        For j = 1 To cnty
-            resultAry(idrow, j) = tempArr(1, j)
-        Next j
-    Next idrow
-    extract_ary = resultAry
+    If cntx < 1 Then cntx = 1
+    ' 整块 Range 一次性读入 Variant 二维数组（下标自然为 1 To cntx, 1 To cnty），消除逐行 COM 读取
+    extract_ary = ws.Range(ws.Cells(1, 1), ws.Cells(cntx, cnty)).Value
 End Function
-'Private Sub LvMg()
-'    xlhide
-'    Dim row_num As Long, cell As Object, LVcol As Object
-'    With ws
-'        .Cells.ClearOutline
-'        .Outline.AutomaticStyles = False
-'        .Outline.SummaryRow = xlAbove
-'        .Outline.SummaryColumn = xlRight
-'        Set LVcol = .Columns(2)
-'        LVcol.HorizontalAlignment = xlLeft
-'    End With
-'    For row_num = 2 To ws.Cells(ws.rows.count, 2).End(xlUp).row
-'        Dim cell_value As Variant
-'        cell_value = ws.Cells(row_num, 2).Value
-'        If Not IsEmpty(cell_value) Then
-'            ws.rows(row_num).OutlineLevel = cell_value
-'        End If
-'    Next row_num
-'    For Each cell In ws.Range("B2:B" & ws.Cells(ws.rows.count, 2).End(xlUp).row)
-'        If Not IsEmpty(cell) Then
-'            cell.HorizontalAlignment = xlLeft
-'            If IsNumeric(cell.Value) Then
-'                cell.IndentLevel = cell.Value
-'            End If
-'        End If
-'    Next cell
-'End Sub
 
+' 按连续相同层级合并行区间，批量设置 OutlineLevel 与 IndentLevel
 Private Sub LvMg()
     Dim lastRow As Long: lastRow = ws.Cells(ws.rows.count, 2).End(xlUp).row
     If lastRow < 2 Then Exit Sub
@@ -275,16 +306,35 @@ Private Sub LvMg()
         .Outline.SummaryColumn = xlRight
         .Columns(2).HorizontalAlignment = xlLeft
     End With
-    ' 一次性将层级列读入内存数组，减少一半 COM 读取通信
+
     Dim lvArr As Variant: lvArr = ws.Range("B2:B" & lastRow).Value
-    Dim i As Long, lvVal As Variant
-    For i = 1 To UBound(lvArr, 1)
-        lvVal = lvArr(i, 1)
-        If IsNumeric(lvVal) And Not IsEmpty(lvVal) Then
-            ws.rows(i + 1).OutlineLevel = CLng(lvVal)
-            ws.Cells(i + 1, 2).indentLevel = CLng(lvVal)
+    Dim n As Long: n = UBound(lvArr, 1)
+    Dim i As Long, segStart As Long, curLv As Long, nxtLv As Long
+    Dim v As Variant
+
+    i = 1
+    Do While i <= n
+        v = lvArr(i, 1)
+        If IsNumeric(v) And Not IsEmpty(v) Then
+            curLv = CLng(v)
+            segStart = i
+            Do While i < n
+                If IsNumeric(lvArr(i + 1, 1)) And Not IsEmpty(lvArr(i + 1, 1)) Then
+                    nxtLv = CLng(lvArr(i + 1, 1))
+                    If nxtLv = curLv Then
+                        i = i + 1
+                    Else
+                        Exit Do
+                    End If
+                Else
+                    Exit Do
+                End If
+            Loop
+            ws.rows((segStart + 1) & ":" & (i + 1)).OutlineLevel = curLv
+            ws.Range(ws.Cells(segStart + 1, 2), ws.Cells(i + 1, 2)).indentLevel = curLv
         End If
-    Next i
+        i = i + 1
+    Loop
 End Sub
 
 Public Sub push2XL_bom(ByRef bomlns() As Bomline, Optional ByVal startRow As Long = 2)
@@ -299,7 +349,7 @@ Public Sub push2XL_bom(ByRef bomlns() As Bomline, Optional ByVal startRow As Lon
     With ws
         .Range(.Cells(startRow, 1), .Cells(lastRow, colCount)).Value = arr2D
         If lastRow >= startRow Then
-        Dim t_col: t_col = 10
+            Dim t_col As Long: t_col = 10
             With .Range(.Cells(startRow, t_col), .Cells(lastRow, t_col))
                 .Formula = "=RC[-2]*RC[-1]"
                 .NumberFormat = "0.000"
@@ -323,7 +373,7 @@ Public Sub push2XL_gxbom(ByRef bomlns() As Bomline, Optional ByVal startRow As L
     With ws
         .Range(.Cells(startRow, 1), .Cells(lastRow, colCount)).Value = arr2D
         If lastRow >= startRow Then
-         Dim t_col: t_col = 19
+            Dim t_col As Long: t_col = 19
             With .Range(.Cells(startRow, t_col), .Cells(lastRow, t_col))
                 .Formula = "=RC[-2]*RC[-4]"
                 .NumberFormat = "0.000"
@@ -334,28 +384,31 @@ Public Sub push2XL_gxbom(ByRef bomlns() As Bomline, Optional ByVal startRow As L
     ws.Name = "GX_" & Format(Now, "yymmdd_hhmm")
 End Sub
 
-' 高性能批量插图：仅调整数据区行高 + 缓存列宽减少 COM 布局重算
+' 高性能批量插图：内存数组收集状态文本一次性回写 + 缓存列宽行高减少布局重算
 Public Sub push2XL_pic(ByVal irow As Long, ByVal pncol As Long, ByVal Piccol As Long, ByVal ipath As String)
     Dim cntrow As Long: cntrow = ws.Cells(ws.rows.count, pncol).End(xlUp).row
     If cntrow < irow Then Exit Sub
-    ' 仅设置数据区域行高，避免修改百万行全局行高
+
     ws.Range(ws.rows(irow), ws.rows(cntrow)).rowHeight = 35
     Dim colWidth As Double: colWidth = ws.Cells(irow, Piccol).Width
     Dim rowHeight As Double: rowHeight = ws.Cells(irow, Piccol).Height
     Dim cellRatio As Double: cellRatio = colWidth / rowHeight
-    
+
     Dim pnArr As Variant: pnArr = ws.Range(ws.Cells(irow, pncol), ws.Cells(cntrow, pncol)).Value
+    Dim n As Long: n = UBound(pnArr, 1)
+    Dim statusArr() As Variant: ReDim statusArr(1 To n, 1 To 1)
+
     Dim i As Long, pn As String, picpath As String
     Dim rng As Object, iPic As Object, imgRatio As Double
-    
-    For i = 1 To UBound(pnArr, 1)
+
+    For i = 1 To n
         pn = Trim$(CStr(pnArr(i, 1)))
         picpath = ipath & "\" & pn & ".jpg"
-        Set rng = ws.Cells(irow + i - 1, Piccol)
         If Not KCL.isExists(picpath) Then
-            rng.Value = "缺少图片"
+            statusArr(i, 1) = "缺少图片"
         Else
-            rng.Value = ""
+            statusArr(i, 1) = ""
+            Set rng = ws.Cells(irow + i - 1, Piccol)
             Set iPic = ws.shapes.AddPicture(picpath, False, True, rng.Left, rng.Top, -1, -1)
             With iPic
                 .LockAspectRatio = msoTrue
@@ -371,6 +424,9 @@ Public Sub push2XL_pic(ByVal irow As Long, ByVal pncol As Long, ByVal Piccol As 
             End With
         End If
     Next i
+
+    ' 一次性批量回写图片状态文本，减少单元格逐行写入
+    ws.Range(ws.Cells(irow, Piccol), ws.Cells(cntrow, Piccol)).Value = statusArr
 End Sub
 
 ' ==============================================================================
@@ -430,40 +486,57 @@ Private Function trans_bomgx(ByRef bomlns() As Bomline) As Variant
     trans_bomgx = arr2D
 End Function
 
+' 极速属性修订表写入：整表二维数组 1 次写入 + 单次 Union 批量染色（消除 9 次分列写表与重复着色）
 Public Sub push2XL_rvData(ByRef data() As Bomline, Optional ByVal startRow As Long = 2)
     EnsureTargetSheet
     xlhide
-    Dim cnt As Long, col As Long, i As Long
-    cnt = UBound(data)
-    Dim targetCols As Variant
-    targetCols = Array(MapRV.pn - 1, MapRV.nom - 1, MapRV.def - 1, _
-                       MapRV.inst - 1, MapRV.mat - 1, MapRV.dens - 1, 13, 14, MapRV.UID)
-    Dim buffer() As Variant: ReDim buffer(1 To cnt, 1 To 1)
+    clear_table
+
+    Dim cnt As Long: cnt = UBound(data)
+    Dim colCount As Long: colCount = UBound(hdr_rv) - LBound(hdr_rv) + 1
     startRow = 2
-    Call setxlHead("rv")
-    For col = 0 To UBound(targetCols)
-        For i = 1 To cnt
-            With data(i)
-                Select Case col
-                    Case 0: buffer(i, 1) = .partNumber
-                    Case 1: buffer(i, 1) = .Nomenclature
-                    Case 2: buffer(i, 1) = .Definition
-                    Case 3: buffer(i, 1) = .InstanceName
-                    Case 4: buffer(i, 1) = .material
-                    Case 5: buffer(i, 1) = .Density
-                    Case 6: buffer(i, 1) = .mass
-                    Case 7: buffer(i, 1) = .thickness
-                    Case 8: buffer(i, 1) = .UID
-                End Select
-            End With
-        Next i
-        ws.Cells(startRow, targetCols(col)).Resize(cnt, 1).Value = buffer
-    Next col
-    Call RVbackColor
+
+    ' 1. 仅写入表头，避免在数据写入前触发空表头染色
+    Call set_Header(hdr_rv, 1)
+    If cnt < 1 Then
+        xlshow
+        Exit Sub
+    End If
+
+    ' 2. 内存组装整张二维数组，1 次跨进程 COM 调用写入全表
+    Dim arr2D() As Variant: ReDim arr2D(1 To cnt, 1 To colCount)
+    Dim cPN As Long: cPN = MapRV.pn - 1
+    Dim cNom As Long: cNom = MapRV.nom - 1
+    Dim cDef As Long: cDef = MapRV.def - 1
+    Dim cInst As Long: cInst = MapRV.inst - 1
+    Dim cMat As Long: cMat = MapRV.mat - 1
+    Dim cDens As Long: cDens = MapRV.dens - 1
+    Dim cUID As Long: cUID = MapRV.UID
+
+    Dim i As Long
+    For i = 1 To cnt
+        With data(i)
+            If cPN > 0 Then arr2D(i, cPN) = .partNumber
+            If cNom > 0 Then arr2D(i, cNom) = .Nomenclature
+            If cDef > 0 Then arr2D(i, cDef) = .Definition
+            If cInst > 0 Then arr2D(i, cInst) = .InstanceName
+            If cMat > 0 Then arr2D(i, cMat) = .material
+            If cDens > 0 Then arr2D(i, cDens) = .Density
+            arr2D(i, 13) = .mass
+            arr2D(i, 14) = .thickness
+            If cUID > 0 Then arr2D(i, cUID) = .UID
+        End With
+    Next i
+
+    Dim lastRow As Long: lastRow = startRow + cnt - 1
+    ws.Range(ws.Cells(startRow, 1), ws.Cells(lastRow, colCount)).Value = arr2D
+
+    ' 3. 传入已知末行号执行 1 次 Union 批量染色（省去 End(xlUp) 查找与重复着色）
+    Call RVbackColor(lastRow)
     xlshow
 End Sub
 
-' 在 Cls_XLM 末尾添加通用二维数组导出方法
+' 通用二维数组导出方法
 Public Sub push2XL_raw(ByVal arr2D As Variant, Optional ByVal startRow As Long = 1)
     xlhide
     Dim r As Long: r = UBound(arr2D, 1) - LBound(arr2D, 1) + 1
@@ -486,6 +559,7 @@ Public Sub xlshow()
         .EnableEvents = True
     End With
 End Sub
+
 Public Sub xlhide()
     With xlApp
         .ScreenUpdating = False
