@@ -687,9 +687,9 @@ End Sub
 Private Sub RenderCenteredAccordionHeader(ByVal grpName As String, ByVal isExpanded As Boolean, ByRef curY As Single, ByVal innerW As Single, ByVal idx As Long)
     Dim dispText As String
     If isExpanded Then
-        dispText = "- " & grpName & " -"
+        dispText = "△△" & grpName & "△△"
     Else
-        dispText = "+ " & grpName & " +"
+        dispText = "▼▼" & grpName & "▼▼"
     End If
 
     Dim accentColor As Long
