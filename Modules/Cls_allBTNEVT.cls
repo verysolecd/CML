@@ -1,7 +1,7 @@
 Option Explicit
 ' --- Variables ---
 Private WithEvents mBTN_SM As MSForms.CommandButton      ' For Script Mode
-Private WithEvents mBTN_RM As MSForms.CommandButton ' For Result Mode
+Private WithEvents mBTN_RM As MSForms.CommandButton      ' For Result Mode
 Private mFrm_SM As Object   ' [Script Mode] 工具栏窗体引用（用于 Unload）
 Private mFrm_RM As Object   ' [Result Mode] 模态窗体引用（用于 Hide + 收集结果）
 Private mInfo As Object
@@ -13,18 +13,31 @@ Private Const TAG_PJTPATH = "pjt_path"      ' 项目路径标签
 Private Const TAG_MDLNAME = "mdl_name"      ' 模块名称标签
 Private Const TAG_PASS_BTN = "springwdBTN"  ' 传递按钮名称开关
 Private Const mdlname As String = "Cls_allBTNEVT"
+
 Public Property Set ParentFrm(ByVal frm As Object)
     Set mFrm_RM = frm
 End Property
+
 Public Property Let ControlID(ByVal Value As String)
     mControlID = Value
 End Property
+
 Public Property Set ControlBTN(ByVal btn As MSForms.CommandButton)
     Set mBTN_RM = btn
 End Property
+
 Public Property Set ResultDict(ByVal dict As Object)
     Set mResultDict = dict
 End Property
+
+Public Property Get btn() As MSForms.CommandButton
+    If Not mBTN_SM Is Nothing Then
+        Set btn = mBTN_SM
+    Else
+        Set btn = mBTN_RM
+    End If
+End Property
+
 ' For MLess / Script Mode
 Sub set_ButtonEvent(ByVal btn As MSForms.CommandButton, _
                     ByVal BtnInfo As Object, _
@@ -35,6 +48,16 @@ Sub set_ButtonEvent(ByVal btn As MSForms.CommandButton, _
     Set mFrm_SM = ParentForm
     mKeepOpen = keepOpen
 End Sub
+
+' 供搜索框回车等外部调度直接触发脚本执行（替代不稳定的 SendKeys）
+Public Sub TriggerClick()
+    If Not mBTN_SM Is Nothing Then
+        mBTN_SM_click
+    ElseIf Not mBTN_RM Is Nothing Then
+        mBTN_RM_Click
+    End If
+End Sub
+
 ' 模态弹窗（结果模式）Handler for Result Mode (mBTN_RM)
 Private Sub mBTN_RM_Click()
     If mFrm_RM Is Nothing Then Exit Sub
@@ -54,6 +77,7 @@ Private Sub mBTN_RM_Click()
     End If
     mFrm_RM.Hide
 End Sub
+
 ' Handler for Script Mode (mBTN_SM) 非模态按钮的处理
 Private Sub mBTN_SM_click()
     If Not mKeepOpen Then

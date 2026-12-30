@@ -155,6 +155,48 @@ Function selPrd(ByVal msg$, _
     End If
 End Function
 
+
+' 选择或切换当前全局操作产品 (PDM.CurrentProduct)
+' 优先读取结构树预选节点，未预选时调用 KCL.defPrd() 交互选择
+Public Function SetTargetPrd() As Boolean
+    SetTargetPrd = False
+    If Not KCL.CanExecute("ProductDocument,PartDocument") Then Exit Function
+    If PDM Is Nothing Then Set PDM = New Cls_PDM
+
+    Dim pickedPrd As Object
+    Set pickedPrd = Nothing
+    On Error Resume Next
+    Dim sel As Object
+    Set sel = CATIA.ActiveDocument.Selection
+    If Not sel Is Nothing Then
+        If sel.count > 0 Then
+            Set pickedPrd = sel.item(1).LeafProduct
+        End If
+    End If
+    Err.Clear
+    On Error GoTo 0
+
+    If pickedPrd Is Nothing Then
+        Set pickedPrd = KCL.defPrd()
+    End If
+
+    If Not pickedPrd Is Nothing Then
+        Set PDM.CurrentProduct = pickedPrd
+        SetTargetPrd = True
+    End If
+End Function
+
+' 清空当前全局操作产品 (PDM.CurrentProduct)
+Public Sub FreeTargetPrd()
+    If PDM Is Nothing Then Exit Sub
+    Set PDM.CurrentProduct = Nothing
+End Sub
+
+
+
+
+
+
 ' === 通用零件选择器：支持点击 3D 几何元素、结构树 Product 实例或 Part 本体 ===
 Public Function selPart(Optional ByVal msg As String = "请选择目标零件（支持点击几何元素或结构树节点）") As part
     Set selPart = Nothing

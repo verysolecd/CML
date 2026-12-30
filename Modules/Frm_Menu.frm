@@ -3,17 +3,29 @@ Option Explicit
 ' Frm_Menu.frm  -- Apple 极简风双模工具箱（极窄折叠手风琴 + 流式卡片全览）
 '--------------------------------------------------------------------------
 ' 说明：
-'   所有字号、尺寸及配色常量均已集中提取至模块头部常量区，
-'   修改分组标题背景色只需调整 CLR_GRP_BG_EXPANDED / CLR_GRP_BG_COLLAPSED。
+'   1. 基于你提供的版本扩展：保留“单击选择被操作产品”等全部细节，
+'      在顶部第 2 行增加 [快捷] CheckBox 开关（默认记忆偏好）。
+'   2. 勾选 [快捷] 后：搜索框输入关键词列出编号（1. 2. ...），
+'      继续输入数字后经过防抖延迟（DEBOUNCE_MS，支持 1~9 或多位数如 12）
+'      自动启动对应序号的命令并清空复位搜索框，与 CATIA 快捷键零冲突。
 '==========================================================================
 
-' --- 默认首选展开分组 ---
+' --- Win32 高精度计时与短防抖安全等待 ---
+#If VBA7 Then
+    Private Declare PtrSafe Function GetTickCount Lib "kernel32" () As Long
+    Private Declare PtrSafe Sub Sleep Lib "kernel32" (ByVal dwMilliseconds As Long)
+#Else
+    Private Declare Function GetTickCount Lib "kernel32" () As Long
+    Private Declare Sub Sleep Lib "kernel32" (ByVal dwMilliseconds As Long)
+#End If
+
+' --- 默认首选展开分组 & 防抖时长 ---
 Private Const DEFAULT_EXPANDED_GROUP As String = "MDL"
-
-
+Private Const DEBOUNCE_MS As Long = 450            ' 输入数字后的防抖等待时长（毫秒，支持连输两位数如 12）
 
 ' --- 【统一尺寸与间距常量区】 ---
 Private Const SEARCH_PLACEHOLDER As String = "输入以筛选命令"
+Private Const QUICK_PLACEHOLDER As String = "搜索+数字后直接执行"
 Private Const TOP_BAR_H As Single = 56
 Private Const BTN_H As Single = 20                 ' 按钮高度
 Private Const HDR_H As Single = 15                 ' 分组标题高度
@@ -31,7 +43,7 @@ Private Const MAX_COLS As Long = 3
 Private Const CLR_BG_MAIN As Long = 16250613          ' #F5F6F8 浅冷灰窗体基底
 Private Const CLR_BTN_BG As Long = 16777215           ' #FFFFFF 纯白卡片按钮（默认背景色）
 Private Const CLR_GRP_BG_EXPANDED As Long = &HFAA560    ' #DEE9FC 柔和浅天蓝（分组行展开/全览背景色）
-Private Const CLR_GRP_BG_COLLAPSED As Long = 16250613 ' #E6E9ED 柔和浅石板灰（分组行折叠收起背景色）15591398
+Private Const CLR_GRP_BG_COLLAPSED As Long = 16250613 ' #E6E9ED 柔和浅石板灰（分组行折叠收起背景色）
 Private Const CLR_TEXT_PRIMARY As Long = 2039325      ' #1D1D1F 深炭黑主文字
 Private Const CLR_TEXT_MUTED As Long = 8418923        ' #6B7280 石板灰次级文字
 Private Const CLR_TEXT_PLACEHOLDER As Long = 10395294 ' #9E9E9E 搜索占位水印灰
@@ -42,14 +54,16 @@ Private Const CLR_STATUS_OK As Long = 14415316        ' #D6F5DB 柔和浅薄荷�
 
 Private Const itl As String = "公众号:键盘造车手"
 Private Const mdlname As String = "Frm_Menu"
+
 ' --- 【统一字号常量区】（修改此处即可全局调整对应区域字体大小） ---
 Private Const FONT_SIZE_SEARCH As Single = 9       ' 搜索框字号
-Private Const FONT_SIZE_MODE As Single = 8         ' 顶部"折叠/全览"单选字号
+Private Const FONT_SIZE_MODE As Single = 8         ' 顶部"折叠/全览/快捷"字号
 Private Const FONT_SIZE_STATUS As Single = 8       ' 顶部选件状态条字号
-Private Const FONT_SIZE_GROUP As Single = 11      ' 分组标题名称字号（同步留意下方 HDR_H 行高）
+Private Const FONT_SIZE_GROUP As Single = 11       ' 分组标题名称字号（同步留意下方 HDR_H 行高）
 Private Const FONT_SIZE_BTN As Single = 8.5        ' 宏命令按钮字号
 Private Const FONT_SIZE_EMPTY As Single = 8.5      ' 无匹配提示字号
 Private Const FONT_SIZE_AUTHOR As Single = 8       ' 底部公众号署名及签名字号
+
 ' --- 模块级数据状态 ---
 Private mInfoLst As Object                 ' Dictionary(GroupKey -> ArrayList of Dict)
 Private mPageMap As Object                 ' Dictionary(GroupKey -> GroupDisplayName)
@@ -59,21 +73,24 @@ Private mTabHandlers As Collection         ' Cls_TabHandler 手风琴点击代�
 Private mTopBarHandler As Cls_TopBarHandler
 
 Private mIsAccordionMode As Boolean        ' True = 极窄手风琴折叠模式；False = 多列流式全览模式
+Private mIsQuickRunMode As Boolean         ' False = 普通点击模式；True = 勾选[快捷]数字防抖直达模式
 Private mExpandedGroup As String           ' 手风琴当前展开的分组名
 Private mSuppressSearchEvent As Boolean    ' 切换占位符时抑制触发搜索重绘
+Private mLastRenderedKw As String          ' 记录当前屏幕上已编号渲染的筛选词
+Private mInputSeq As Long                  ' 递增输入版本号（用于防抖期间取消过期触发）
 
 ' --- 动态创建的顶/底固定控件 ---
 Private mTopBar As MSForms.Frame
 Private mTxtSearch As MSForms.TextBox
 Private mOptAcc As MSForms.OptionButton
 Private mOptFlow As MSForms.OptionButton
+Private WithEvents mChkQuick As MSForms.CheckBox
 Private mTopDivider As MSForms.Label
 
 Private mFraMain As MSForms.Frame
 Private WithEvents prdObserver As Cls_PDM
 Private WithEvents lblProductInfo As MSForms.Label
 Private WithEvents lblAuthor As MSForms.Label
-
 
 
 '==========================================================================
@@ -86,14 +103,21 @@ Public Sub Set_FormInfo(ByVal InfoLst As Object, _
     Set mInfoLst = InfoLst
     Set mPageMap = PageMap
     mCloseType = CloseType
+    If PDM Is Nothing Then Set PDM = New Cls_PDM
     Set prdObserver = PDM
 
     Me.Caption = formTitle
     Me.BackColor = CLR_BG_MAIN
 
-    ' 默认启动极窄手风琴折叠模式
+    ' 默认启动极窄手风琴折叠模式 + 读取[快捷]复选框记忆偏好
     mIsAccordionMode = True
+    mIsQuickRunMode = False
+    On Error Resume Next
+    mIsQuickRunMode = (GetSetting("CATIA_Menu", "Prefs", "QuickRunMode", "0") = "1")
+    On Error GoTo 0
     mExpandedGroup = ""
+    mLastRenderedKw = ""
+    mInputSeq = 0
 
     BuildFixedChrome
 
@@ -121,7 +145,7 @@ End Sub
 
 
 '==========================================================================
-' 构建顶部搜索/双模切换栏、状态栏、主容器与底部署名
+' 构建顶部搜索/双模切换栏、快捷复选框、状态栏、主容器与底部署名
 '==========================================================================
 Private Sub BuildFixedChrome()
     Set mTopBar = Me.Controls.Add("Forms.Frame.1", "fraTopBar", True)
@@ -146,12 +170,12 @@ Private Sub BuildFixedChrome()
         .ControlTipText = "输入关键字定位模块（回车运行首个匹配，Esc清空）"
     End With
 
-    ' 第 2 行：双模 Option 单选组（折叠 / 全览）
+    ' 第 2 行：双模 Option 单选组（折叠 / 全览） + [快捷] CheckBox
     Set mOptAcc = mTopBar.Controls.Add("Forms.OptionButton.1", "optAccMode", True)
     With mOptAcc
         .Top = 22
-        .Height = 16
-        .Width = 42
+        .Height = 15
+        .Width = 36
         .Caption = "折叠"
         .GroupName = "grpViewMode"
         .BackColor = CLR_BG_MAIN
@@ -166,7 +190,7 @@ Private Sub BuildFixedChrome()
     With mOptFlow
         .Top = 22
         .Height = 15
-        .Width = 42
+        .Width = 36
         .Caption = "全览"
         .GroupName = "grpViewMode"
         .BackColor = CLR_BG_MAIN
@@ -176,7 +200,20 @@ Private Sub BuildFixedChrome()
         .ControlTipText = "多列流式卡片全览模式（一屏尽览全部命令）"
     End With
 
-    ' 第 3 行：PDM 当前选中产品状态指示条
+    Set mChkQuick = mTopBar.Controls.Add("Forms.CheckBox.1", "chkQuickMode", True)
+    With mChkQuick
+        .Top = 22
+        .Height = 15
+        .Width = 38
+        .Caption = "快捷"
+        .BackColor = CLR_BG_MAIN
+        .Font.Size = FONT_SIZE_MODE
+        .Value = mIsQuickRunMode
+        .ControlTipText = "勾选启用数字防抖直达：搜索结果自动编号，继续输入数字（如 stp 3 或 23）停顿 " & DEBOUNCE_MS & "ms 自动运行"
+    End With
+    UpdateQuickCheckStyle
+
+    ' 第 3 行：PDM 当前选中产品状态指示条（左键选件 / 右键清空）
     Set lblProductInfo = mTopBar.Controls.Add("Forms.Label.1", "lblProductInfo", True)
     With lblProductInfo
         .Left = MARGIN_X
@@ -188,6 +225,7 @@ Private Sub BuildFixedChrome()
         .BorderColor = CLR_LINE_GRAY
         .WordWrap = False
         .AutoSize = False
+        .ControlTipText = "左键点击：选择/切换目标产品 | 右键点击：清空当前产品选择"
     End With
     UpdateProductInfo
 
@@ -241,12 +279,20 @@ End Sub
 '==========================================================================
 ' 搜索框水印占位控制（进入清空、空值离开恢复）
 '==========================================================================
+Private Function GetActivePlaceholder() As String
+    If mIsQuickRunMode Then
+        GetActivePlaceholder = QUICK_PLACEHOLDER
+    Else
+        GetActivePlaceholder = SEARCH_PLACEHOLDER
+    End If
+End Function
+
 Private Sub ShowSearchPlaceholder()
     If mTxtSearch Is Nothing Or mTopBarHandler Is Nothing Then Exit Sub
     mSuppressSearchEvent = True
     mTopBarHandler.IsPlaceholderActive = True
     mTxtSearch.ForeColor = CLR_TEXT_PLACEHOLDER
-    mTxtSearch.text = SEARCH_PLACEHOLDER
+    mTxtSearch.text = GetActivePlaceholder()
     mSuppressSearchEvent = False
 End Sub
 
@@ -265,6 +311,7 @@ Public Sub HandleSearchExit()
     If mTxtSearch Is Nothing Or mTopBarHandler Is Nothing Then Exit Sub
     If Not mTopBarHandler.IsPlaceholderActive Then
         If Len(Trim$(mTxtSearch.text)) = 0 Then
+            mInputSeq = mInputSeq + 1
             ShowSearchPlaceholder
         End If
     End If
@@ -282,12 +329,208 @@ End Function
 
 
 '==========================================================================
-' 外部事件回调接口
+' [快捷] CheckBox 切换逻辑（状态记忆 + 实时刷新）
+'==========================================================================
+Private Sub mChkQuick_Click()
+    SetQuickMode CBool(mChkQuick.Value)
+End Sub
+
+Public Sub SetQuickMode(ByVal isQuick As Boolean)
+    If mIsQuickRunMode = isQuick Then Exit Sub
+    mIsQuickRunMode = isQuick
+    mInputSeq = mInputSeq + 1
+    On Error Resume Next
+    SaveSetting "CATIA_Menu", "Prefs", "QuickRunMode", IIf(isQuick, "1", "0")
+    On Error GoTo 0
+    UpdateQuickCheckStyle
+
+    If Not mTopBarHandler Is Nothing Then
+        If mTopBarHandler.IsPlaceholderActive Then
+            ShowSearchPlaceholder
+        Else
+            RenderMacroUI GetEffectiveSearchKeyword()
+        End If
+    End If
+End Sub
+
+Private Sub UpdateQuickCheckStyle()
+    If mChkQuick Is Nothing Then Exit Sub
+    mChkQuick.ForeColor = IIf(mIsQuickRunMode, CLR_ACCENT_BLUE, CLR_TEXT_PRIMARY)
+    mChkQuick.Font.Bold = mIsQuickRunMode
+End Sub
+
+
+'==========================================================================
+' 外部事件回调接口（含勾选[快捷]后的输入数字防抖触发引擎）
 '==========================================================================
 Public Sub ApplySearch(ByVal keyword As String)
     If mSuppressSearchEvent Then Exit Sub
-    RenderMacroUI keyword
+
+    ' 每次输入变化递增版本号，立即作废上一次未到期的防抖计时
+    mInputSeq = mInputSeq + 1
+    Dim mySeq As Long
+    mySeq = mInputSeq
+
+    Dim kwTrim As String
+    kwTrim = Trim$(keyword)
+
+    If Len(kwTrim) = 0 Then
+        RenderMacroUI ""
+        Exit Sub
+    End If
+
+    ' 未勾选[快捷]：保持纯文本过滤行为
+    If Not mIsQuickRunMode Then
+        RenderMacroUI kwTrim
+        Exit Sub
+    End If
+
+    ' 勾选[快捷]：解析 "筛选前缀 + 尾部序号"（支持 "stp 3"、"stp 12" 或连打 "23"）
+    Dim rawText As String
+    rawText = mTxtSearch.text
+    Dim baseKw As String
+    Dim targetIdx As Long
+    Dim hasQuickTarget As Boolean
+    hasQuickTarget = TryParseQuickInput(rawText, kwTrim, baseKw, targetIdx)
+
+    If hasQuickTarget Then
+        ' 先确保界面展示的是前缀筛选出的编号列表（1. 2. 3...），方便用户确认
+        If StrComp(mLastRenderedKw, baseKw, vbTextCompare) <> 0 Then
+            RenderMacroUI baseKw
+        End If
+
+        ' 启动防抖等待（DEBOUNCE_MS）：若期间用户继续敲键（如从 1 敲到 12，或退格），mInputSeq 变化会自动取消本次触发
+        If WaitDebounce(mySeq, DEBOUNCE_MS) Then
+            If targetIdx >= 1 And Not mBtnHandlers Is Nothing Then
+                If targetIdx <= mBtnHandlers.count Then
+                    Dim targetHandler As Cls_allBTNEVT
+                    Set targetHandler = mBtnHandlers(targetIdx)
+
+                    ' 复位搜索框与列表后再执行命令
+                    ShowSearchPlaceholder
+                    RenderMacroUI ""
+
+                    On Error Resume Next
+                    targetHandler.TriggerClick
+                    On Error GoTo 0
+                End If
+            End If
+        End If
+    Else
+        RenderMacroUI kwTrim
+    End If
 End Sub
+
+' 解析输入文本是否构成“筛选前缀 + 目标序号”
+Private Function TryParseQuickInput(ByVal rawText As String, _
+                                    ByVal kwTrim As String, _
+                                    ByRef outBaseKw As String, _
+                                    ByRef outIndex As Long) As Boolean
+    TryParseQuickInput = False
+    outBaseKw = ""
+    outIndex = 0
+
+    ' 情况 A：带空格显式分隔，如 "stp 3" 或 "焊点 12"
+    Dim spPos As Long
+    spPos = InStrRev(rawText, " ")
+    If spPos > 1 And spPos < Len(rawText) Then
+        Dim numPart As String
+        numPart = Trim$(Mid$(rawText, spPos + 1))
+        If IsAllDigits(numPart) Then
+            Dim prefixPart As String
+            prefixPart = Trim$(Left$(rawText, spPos - 1))
+            If Len(prefixPart) > 0 Then
+                outBaseKw = prefixPart
+                outIndex = CLng(numPart)
+                TryParseQuickInput = (outIndex > 0)
+                Exit Function
+            End If
+        End If
+    End If
+
+    ' 情况 B：无空格连打（如 "23" -> 搜 "2" 执行第 3 个；或 "stp2" -> 搜 "stp" 执行第 2 个）
+    ' 仅当完整字符串本身匹配不到任何命令，且拆出尾部数字后的前缀有匹配结果时才触发（保护搜 "2层"、"8101" 等真实含数字名称）
+    If Len(kwTrim) >= 2 Then
+        Dim digitStart As Long
+        digitStart = Len(kwTrim) + 1
+        Dim p As Long, ch As String
+        For p = Len(kwTrim) To 2 Step -1
+            ch = Mid$(kwTrim, p, 1)
+            If ch >= "0" And ch <= "9" Then
+                digitStart = p
+            Else
+                Exit For
+            End If
+        Next p
+
+        If digitStart <= Len(kwTrim) Then
+            ' 如果完整关键字（如 "8101"）能直接搜到结果，优先当普通关键字过滤，不抢占
+            If CountMatchedMacros(kwTrim) > 0 Then Exit Function
+
+            Dim candPrefix As String
+            Dim candNum As String
+            candPrefix = Left$(kwTrim, digitStart - 1)
+            candNum = Mid$(kwTrim, digitStart)
+
+            If Len(candPrefix) > 0 And IsAllDigits(candNum) Then
+                Dim idxVal As Long
+                idxVal = CLng(candNum)
+                If idxVal > 0 And CountMatchedMacros(candPrefix) >= idxVal Then
+                    outBaseKw = candPrefix
+                    outIndex = idxVal
+                    TryParseQuickInput = True
+                End If
+            End If
+        End If
+    End If
+End Function
+
+' 非阻塞防抖等待：期间允许继续输入（例如连输两位数字 1 -> 12）或按 Esc 取消
+Private Function WaitDebounce(ByVal expectedSeq As Long, ByVal delayMs As Long) As Boolean
+    WaitDebounce = False
+    Dim t0 As Long
+    t0 = GetTickCount()
+
+    Do
+        DoEvents
+        If Not Me.Visible Then Exit Function
+        If mInputSeq <> expectedSeq Then Exit Function
+        If Not mIsQuickRunMode Then Exit Function
+        If (GetTickCount() - t0) >= delayMs Then Exit Do
+        Sleep 25
+    Loop
+
+    WaitDebounce = (mInputSeq = expectedSeq And Me.Visible And mIsQuickRunMode)
+End Function
+
+Private Function IsAllDigits(ByVal s As String) As Boolean
+    IsAllDigits = False
+    If Len(s) = 0 Or Len(s) > 4 Then Exit Function
+    Dim i As Long, ch As String
+    For i = 1 To Len(s)
+        ch = Mid$(s, i, 1)
+        If ch < "0" Or ch > "9" Then Exit Function
+    Next i
+    IsAllDigits = True
+End Function
+
+Private Function CountMatchedMacros(ByVal kw As String) As Long
+    Dim cnt As Long: cnt = 0
+    If mInfoLst Is Nothing Or mPageMap Is Nothing Then
+        CountMatchedMacros = 0
+        Exit Function
+    End If
+    Dim grpKey As Variant, btnInfos As Object, info As Variant
+    For Each grpKey In mInfoLst.keys
+        If mPageMap.Exists(grpKey) Then
+            Set btnInfos = mInfoLst(grpKey)
+            For Each info In btnInfos
+                If IsMatchKeyword(info, kw) Then cnt = cnt + 1
+            Next info
+        End If
+    Next grpKey
+    CountMatchedMacros = cnt
+End Function
 
 Public Sub SetViewMode(ByVal isAccordion As Boolean)
     If mIsAccordionMode = isAccordion Then Exit Sub
@@ -306,11 +549,20 @@ Public Sub ToggleAccordionGroup(ByVal grpName As String)
 End Sub
 
 Public Sub ExecuteFirstMatchedMacro()
+    mInputSeq = mInputSeq + 1
     If mBtnHandlers Is Nothing Then Exit Sub
     If mBtnHandlers.count = 0 Then Exit Sub
+
+    Dim firstHandler As Cls_allBTNEVT
+    Set firstHandler = mBtnHandlers(1)
+
+    If mIsQuickRunMode And Len(GetEffectiveSearchKeyword()) > 0 Then
+        ShowSearchPlaceholder
+        RenderMacroUI ""
+    End If
+
     On Error Resume Next
-    mBtnHandlers(1).btn.SetFocus
-    SendKeys "{ENTER}", True
+    firstHandler.TriggerClick
     On Error GoTo 0
 End Sub
 
@@ -350,14 +602,23 @@ Private Function CalcUnifiedButtonWidth(ByVal groups As Collection, ByVal kw As 
     Dim maxTextW As Single
     maxTextW = 54
 
+    Dim showNum As Boolean
+    showNum = (mIsQuickRunMode And Len(kw) > 0)
+
+    Dim seqNo As Long: seqNo = 0
     Dim grpKey As Variant, btnInfos As Object, info As Variant
     For Each grpKey In mInfoLst.keys
         If mPageMap.Exists(grpKey) Then
             Set btnInfos = mInfoLst(grpKey)
             For Each info In btnInfos
                 If IsMatchKeyword(info, kw) Then
+                    seqNo = seqNo + 1
+                    Dim dispCap As String
+                    dispCap = Trim$(CStr(info("Caption")))
+                    If showNum Then dispCap = seqNo & "." & dispCap
+
                     Dim w As Single
-                    w = MeasureTextWidthPt(Trim$(CStr(info("Caption"))), FONT_SIZE_BTN)
+                    w = MeasureTextWidthPt(dispCap, FONT_SIZE_BTN)
                     If w > maxTextW Then maxTextW = w
                 End If
             Next info
@@ -391,8 +652,11 @@ Private Sub RenderMacroUI(ByVal keyword As String)
 
     Dim kwTrim As String
     kwTrim = Trim$(keyword)
+    mLastRenderedKw = kwTrim
     Dim isSearching As Boolean
     isSearching = (Len(kwTrim) > 0)
+    Dim showQuickNum As Boolean
+    showQuickNum = (mIsQuickRunMode And isSearching)
 
     Dim groups As Collection
     Set groups = CollectFilteredGroups(kwTrim)
@@ -420,7 +684,7 @@ Private Sub RenderMacroUI(ByVal keyword As String)
     sbWidth = IIf(needScroll, SCROLLBAR_W, 0)
 
     Dim minTopW As Single
-    minTopW = MARGIN_X * 2 + 94
+    minTopW = MARGIN_X * 2 + 116
 
     Dim contentW As Single
     If mIsAccordionMode Then
@@ -441,6 +705,8 @@ Private Sub RenderMacroUI(ByVal keyword As String)
     curY = 2
     Dim ctrlIdx As Long
     ctrlIdx = 0
+    Dim seqNo As Long
+    seqNo = 0
 
     Dim grpName As Variant
     For Each grpName In groups
@@ -473,6 +739,7 @@ Private Sub RenderMacroUI(ByVal keyword As String)
                         For Each info In btnInfos
                             If IsMatchKeyword(info, kwTrim) Then
                                 ctrlIdx = ctrlIdx + 1
+                                seqNo = seqNo + 1
 
                                 Dim cmdBtn As MSForms.CommandButton
                                 Set cmdBtn = mFraMain.Controls.Add("Forms.CommandButton.1", "cmdCard_" & ctrlIdx, True)
@@ -490,13 +757,19 @@ Private Sub RenderMacroUI(ByVal keyword As String)
                                     Try_SetProperty cmdBtn, CStr(pty), info.item(pty)
                                 Next pty
 
-                                ' 3. 最后锁定排版坐标、尺寸与干净文本
+                                ' 3. 最后锁定排版坐标、尺寸与干净文本（勾选[快捷]搜索时自动前置 1. 2. 序号）
+                                Dim capText As String
+                                capText = Trim$(CStr(info("Caption")))
+                                If showQuickNum Then
+                                    capText = seqNo & "." & capText
+                                End If
+
                                 With cmdBtn
                                     .Left = MARGIN_X + colIdx * (actualBtnW + GAP_X)
                                     .Top = curY
                                     .Width = actualBtnW
                                     .Height = BTN_H
-                                    .Caption = Trim$(CStr(info("Caption")))
+                                    .Caption = capText
                                     If info.Exists("ControlTipText") Then
                                         .ControlTipText = CStr(info("ControlTipText"))
                                     End If
@@ -605,7 +878,7 @@ End Sub
 
 Private Sub RenderEmptyResult(ByVal kwTrim As String)
     Dim minTopW As Single
-    minTopW = MARGIN_X * 2 + 94
+    minTopW = MARGIN_X * 2 + 116
     ApplyResponsiveWidth minTopW
 
     Dim innerW As Single
@@ -649,15 +922,17 @@ Private Sub ApplyResponsiveWidth(ByVal targetInsideW As Single)
     mTxtSearch.Left = MARGIN_X
     mTxtSearch.Width = realInsideW - MARGIN_X * 2
 
-    ' 第 2 行：双模 Option 居中并排分布
+    ' 第 2 行：折叠 / 全览 单选 + [快捷] CheckBox 三等分并排
     Dim availW As Single
     availW = realInsideW - MARGIN_X * 2
-    Dim optW As Single
-    optW = (availW - 4) / 2
+    Dim itemW As Single
+    itemW = (availW - 4) / 3
     mOptAcc.Left = MARGIN_X
-    mOptAcc.Width = optW
-    mOptFlow.Left = MARGIN_X + optW + 4
-    mOptFlow.Width = optW
+    mOptAcc.Width = itemW
+    mOptFlow.Left = MARGIN_X + itemW + 2
+    mOptFlow.Width = itemW
+    mChkQuick.Left = MARGIN_X + (itemW + 2) * 2
+    mChkQuick.Width = itemW
 
     ' 第 3 行：状态提示条与底线
     lblProductInfo.Left = MARGIN_X
@@ -865,7 +1140,7 @@ End Function
 
 
 '==========================================================================
-' PDM 选中产品状态实时联动 & 署名点击事件
+' PDM 选中产品状态实时联动 & 顶部状态栏交互（左键选件 / 右键清空）
 '==========================================================================
 Private Sub prdObserver_ProductChanged()
     UpdateProductInfo
@@ -876,7 +1151,7 @@ Private Sub UpdateProductInfo()
     Dim msg As String, bgCol As Long, fgCol As Long
     bgCol = CLR_STATUS_WARN
     fgCol = CLR_TEXT_PRIMARY
-    msg = "操作产品待选择"
+    msg = "单击选择被操作产品"
 
     If Not prdObserver Is Nothing Then
         If Not prdObserver.CurrentProduct Is Nothing Then
@@ -892,14 +1167,29 @@ Private Sub UpdateProductInfo()
     lblProductInfo.ForeColor = fgCol
 End Sub
 
+Private Sub lblProductInfo_MouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal y As Single)
+    On Error GoTo ErrHandler
+    If Button = 1 Then
+        If KCL.SetTargetPrd() Then
+            If Not prdObserver Is PDM Then Set prdObserver = PDM
+            UpdateProductInfo
+            CATIA.StatusBar = "当前操作产品已切换为：" & PDM.CurrentProduct.partNumber
+        End If
+    ElseIf Button = 2 Then
+        KCL.FreeTargetPrd
+        UpdateProductInfo
+        CATIA.StatusBar = "已清空当前待操作产品。"
+    End If
+    Exit Sub
+
+ErrHandler:
+    CATIA.StatusBar = "操作产品状态更新异常：" & Err.Description
+End Sub
+
 Private Sub UserForm_Click()
     toMP
 End Sub
 
 Private Sub lblAuthor_Click()
-    toMP
-End Sub
-
-Private Sub lblProductInfo_Click()
     toMP
 End Sub

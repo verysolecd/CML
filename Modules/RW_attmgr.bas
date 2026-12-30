@@ -20,7 +20,7 @@ End Sub
 Sub btnRead_click()
     If Not KCL.CanExecute("ProductDocument") Then Exit Sub
     If PDM Is Nothing Then Set PDM = New Cls_PDM
-    If IsNothing(PDM.CurrentProduct) Then setgprd
+    If IsNothing(PDM.CurrentProduct) Then KCL.SetTargetPrd
     ' 每次读取重新确认目标产品，防止切换总成后读取旧缓存
     Dim Prd2Read As Object: Set Prd2Read = PDM.CurrentProduct
     If Prd2Read Is Nothing Then Exit Sub
