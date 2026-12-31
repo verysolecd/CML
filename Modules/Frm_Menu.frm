@@ -26,53 +26,71 @@ Private Const DEBOUNCE_MS As Long = 450            ' 输入数字后的防抖等
 
 ' --- 【Apple 极简风配色常量区】（直接使用标准 #RRGGBB 十六进制色值，由 KCL.ParseHex 自动解析） ---
 Private Const CLR_BG_MAIN As String = "#F5F6F8"          ' 浅冷灰窗体基底
-Private Const CLR_BTN_BG As String = "#FFFFFF"           ' 纯白卡片按钮（默认背景色）
-Private Const CLR_GRP_BG_EXPANDED As String = "#60A5FA"  ' 柔和天蓝（分组行展开/全览标题色块）
+Private Const CLR_BTN_BG As String = "#FFFFFF"           ' 纯白卡片按钮 / 输入框 / 计数角标
+Private Const CLR_GRP_BG_EXPANDED As String = "#DEE9FC"  ' 柔和浅天蓝（分组行展开/全览标题色块）
 Private Const CLR_GRP_BG_COLLAPSED As String = "#E6E9ED" ' 柔和浅石板灰（分组行折叠收起背景色）
-Private Const CLR_CARD_BORDER As String = "#000000"      ' 柔和淡蓝（展开分组整体卡片实线外框）
-Private Const CLR_CARD_BG As String = "#F8FAFC"          ' 极浅冰白（展开分组卡片内部底色）
+Private Const CLR_HDR_BORDER As String = "#DFE3EA"       ' 分组标题与计数角标极细边框
+Private Const CLR_CARD_BORDER As String = "#DFE3EA"      ' 柔和浅石板灰（展开分组整体卡片极细外框）
+Private Const CLR_CARD_BG As String = "#FAFBFD"          ' 极浅冰白（展开分组卡片内部底色）
 Private Const CLR_TEXT_PRIMARY As String = "#1D1D1F"     ' 深炭黑主文字
 Private Const CLR_TEXT_MUTED As String = "#6B7280"       ' 石板灰次级文字
+Private Const CLR_BADGE_TEXT As String = "#374151"       ' 分组计数角标深灰文字
 Private Const CLR_TEXT_PLACEHOLDER As String = "#9E9E9E" ' 搜索占位水印灰
 Private Const CLR_ACCENT_BLUE As String = "#007AFF"      ' Apple 系统蓝
 Private Const CLR_LINE_GRAY As String = "#DDDDE1"        ' 极细分割线
 Private Const CLR_STATUS_WARN As String = "#FFE0D9"      ' 柔和浅珊瑚红（待选提醒）
+Private Const CLR_STATUS_WARN_BRD As String = "#F6C2B6"  ' 待选提醒配套边框
 Private Const CLR_STATUS_OK As String = "#D6F5DB"        ' 柔和浅薄荷绿（已选就绪）
+Private Const CLR_STATUS_OK_BRD As String = "#B3E8BC"    ' 已选就绪配套边框
 
-Private Const CLR_AUTHOR_FG As String = "#1E3A8A"        ' 深炭黑加粗文字
-Private Const CLR_AUTHOR_BORDER As String = "#F59E0B"    ' 琥珀金细边框
+Private Const CLR_AUTHOR_FG As String = "#6B7280"        ' 底部石板灰次级署名文字
 
 ' --- 【统一尺寸与间距常量区】 ---
 Private Const SEARCH_PLACEHOLDER As String = "输入以筛选命令"
 Private Const QUICK_PLACEHOLDER As String = "搜索+数字后直接执行"
 
-Private Const BTN_H As Single = 20                 ' 按钮高度
-Private Const TOP_BAR_H As Single = 3 * BTN_H
-Private Const HDR_H As Single = 15                 ' 分组标题高度
-Private Const AUTHOR_H As Single = 15
+
+Private Const STATUS_TOP As Single = 38            ' 状态条 Y 坐标
+
+
+
 Private Const MARGIN_X As Single = 2
-Private Const CARD_PAD_X As Single = 2             ' 展开卡片外框内部左右留白
-Private Const GAP_X As Single = 3
+Private Const CARD_PAD_X As Single = 1             ' 展开卡片外框内部左右留白
+Private Const GAP_X As Single = 2
 Private Const GAP_Y As Single = 2
-Private Const SCROLLBAR_W As Single = 12
+Private Const BADGE_W As Single = 14               ' 分组右侧纯白计数角标宽度
+Private Const SCROLLBAR_W As Single = 5
+
 Private Const MIN_FRAME_H As Single = 96
 Private Const MAX_FRAME_H As Single = 540
 Private Const MIN_COLS As Long = 1
-Private Const MAX_COLS As Long = 3
+Private Const MAX_COLS As Long = 4
+
+Private Const BTN_H As Single = 20                 ' 按钮高度
+Private Const TOP_BAR_H As Single = 3 * BTN_H
+Private Const STATUS_H_1 As Single = 15            ' 状态条单行高度
+Private Const STATUS_H_2 As Single = 26            ' 状态条双行高度（件号过长时自动扩展）
+
+Private Const HDR_H As Single = 15                 ' 分组标题高度
 
 
-
+Private Const AUTHOR_H As Single = 15
 Private Const itl As String = "公众号:键盘造车手"
 Private Const mdlname As String = "Frm_Menu"
 
 ' --- 【统一字号常量区】（修改此处即可全局调整对应区域字体大小） ---
-Private Const FONT_SIZE_SEARCH As Single = 9       ' 搜索框字号
-Private Const FONT_SIZE_MODE As Single = 8         ' 顶部"折叠/全览/快捷"字号
-Private Const FONT_SIZE_STATUS As Single = 8       ' 顶部选件状态条字号
-Private Const FONT_SIZE_GROUP As Single = 11       ' 分组标题名称字号（同步留意下方 HDR_H 行高）
+Private Const FONT_SIZE_SEARCH As Single = 8.5     ' 搜索框字号
+Private Const FONT_SIZE_MODE As Single = 7.5       ' 顶部"折叠/全览/快捷"字号（适配更窄窗体）
+
+
+Private Const FONT_SIZE_STATUS As Single = 9     ' 顶部选件状态条字号
+Private Const FONT_SIZE_GROUP As Single = 9        ' 分组标题名称字号（适配 HDR_H = 15 不裁切）
 Private Const FONT_SIZE_BTN As Single = 8.5        ' 宏命令按钮字号
+
+
+Private Const FONT_SIZE_BADGE As Single = 7        ' 分组右侧计数角标字号
 Private Const FONT_SIZE_EMPTY As Single = 8.5      ' 无匹配提示字号
-Private Const FONT_SIZE_AUTHOR As Single = 12       ' 底部公众号署名及签名字号
+Private Const FONT_SIZE_AUTHOR As Single = 10     ' 底部公众号署名及签名字号
 
 ' --- 模块级数据状态 ---
 Private mInfoLst As Object                 ' Dictionary(GroupKey -> ArrayList of Dict)
@@ -88,6 +106,9 @@ Private mExpandedGroup As String           ' 手风琴当前展开的分组名
 Private mSuppressSearchEvent As Boolean    ' 切换占位符时抑制触发搜索重绘
 Private mLastRenderedKw As String          ' 记录当前屏幕上已编号渲染的筛选词
 Private mInputSeq As Long                  ' 递增输入版本号（用于防抖期间取消过期触发）
+Private mPendingQuickIndex As Long         ' 当前防抖待执行的排序序号（供回车立即触发）
+Private mPinyinCache As Object             ' 拼音首字母缓存 Dictionary(cacheKey -> pinyinInitials)
+Private mCurTopBarH As Single              ' 当前顶部区域实际高度（状态条 1 行 / 2 行自适应）
 
 ' --- 动态创建的顶/底固定控件 ---
 Private mTopBar As MSForms.Frame
@@ -98,6 +119,7 @@ Private WithEvents mChkQuick As MSForms.CheckBox
 Private mTopDivider As MSForms.Label
 
 Private mFraMain As MSForms.Frame
+Private mFooterDivider As MSForms.Label
 Private WithEvents prdObserver As Cls_PDM
 Private WithEvents lblProductInfo As MSForms.Label
 Private WithEvents lblAuthor As MSForms.Label
@@ -128,6 +150,9 @@ Public Sub Set_FormInfo(ByVal InfoLst As Object, _
     mExpandedGroup = ""
     mLastRenderedKw = ""
     mInputSeq = 0
+    mPendingQuickIndex = 0
+    mCurTopBarH = TOP_BAR_H
+    BuildPinyinCache
 
     BuildFixedChrome
 
@@ -183,7 +208,7 @@ Private Sub BuildFixedChrome()
         .BorderStyle = fmBorderStyleSingle
         .BorderColor = clrLineGray
         .Font.Size = FONT_SIZE_SEARCH
-        .ControlTipText = "输入关键字定位模块（回车运行首个匹配，Esc清空）"
+        .ControlTipText = "支持关键字或拼音首字母筛选（如 dc、ysss）；回车运行，Esc清空"
     End With
 
     ' 第 2 行：双模 Option 单选组（折叠 / 全览） + [快捷] CheckBox
@@ -225,21 +250,21 @@ Private Sub BuildFixedChrome()
         .BackColor = clrBgMain
         .Font.Size = FONT_SIZE_MODE
         .Value = mIsQuickRunMode
-        .ControlTipText = "勾选启用数字防抖直达：搜索结果自动编号，继续输入数字（如 stp 3 或 23）停顿 " & DEBOUNCE_MS & "ms 自动运行"
+        .ControlTipText = "勾选启用序号直达：支持 拼音/关键字+序号（如 dc 1、dc1）或直接输入数字，停顿 " & DEBOUNCE_MS & "ms 或回车立即运行"
     End With
     UpdateQuickCheckStyle
 
-    ' 第 3 行：PDM 当前选中产品状态指示条（左键选件 / 右键清空）
+    ' 第 3 行：PDM 当前选中产品状态指示条（左键选件 / 右键清空，件号过长自动扩展为 2 行）
     Set lblProductInfo = mTopBar.Controls.Add("Forms.Label.1", "lblProductInfo", True)
     With lblProductInfo
         .Left = MARGIN_X
-        .Top = 38
-        .Height = 15
+        .Top = STATUS_TOP
+        .Height = STATUS_H_1
         .Font.Size = FONT_SIZE_STATUS
-        .TextAlign = fmTextAlignCenter
+        .TextAlign = fmTextAlignLeft
         .BorderStyle = fmBorderStyleSingle
-        .BorderColor = clrLineGray
-        .WordWrap = False
+        .BorderColor = KCL.ParseHex(CLR_STATUS_WARN_BRD)
+        .WordWrap = True
         .AutoSize = False
         .ControlTipText = "左键点击：选择/切换目标产品 | 右键点击：清空当前产品选择"
     End With
@@ -248,7 +273,7 @@ Private Sub BuildFixedChrome()
     Set mTopDivider = mTopBar.Controls.Add("Forms.Label.1", "lblTopDiv", True)
     With mTopDivider
         .Left = MARGIN_X
-        .Top = TOP_BAR_H - 1
+        .Top = mCurTopBarH - 1
         .Height = 1
         .Caption = ""
         .BackColor = clrLineGray
@@ -258,25 +283,32 @@ Private Sub BuildFixedChrome()
     Set mFraMain = Me.Controls.Add("Forms.Frame.1", "fraMain", True)
     With mFraMain
         .Left = 0
-        .Top = TOP_BAR_H
+        .Top = mCurTopBarH
         .BorderStyle = fmBorderStyleNone
         .BackColor = clrBgMain
     End With
 
-      ' 底部品牌署名徽章栏
-      Set lblAuthor = Me.Controls.Add("Forms.Label.1", "lblAuthor", True)
+    ' 底部分割线与品牌署名栏
+    Set mFooterDivider = Me.Controls.Add("Forms.Label.1", "lblFooterDiv", True)
+    With mFooterDivider
+        .Left = 0
+        .Height = 1
+        .Caption = ""
+        .BackColor = clrLineGray
+    End With
+
+    Set lblAuthor = Me.Controls.Add("Forms.Label.1", "lblAuthor", True)
     With lblAuthor
         .Caption = itl
         .Height = AUTHOR_H
         .Font.Name = "Microsoft YaHei UI"
         .Font.Size = FONT_SIZE_AUTHOR
-        .Font.Bold = True
+        .Font.Bold = False
         .Font.Underline = False
         .BackStyle = fmBackStyleOpaque
-       ' .BackColor = KCL.ParseHex(CLR_AUTHOR_BG)
+        .BackColor = clrBtnBg
         .ForeColor = KCL.ParseHex(CLR_AUTHOR_FG)
-        '.BorderStyle = fmBorderStyleSingle
-        '.BorderColor = KCL.ParseHex(CLR_AUTHOR_BORDER)
+        .BorderStyle = fmBorderStyleNone
         .TextAlign = fmTextAlignCenter
         .WordWrap = False
         .AutoSize = False
@@ -390,6 +422,7 @@ Public Sub ApplySearch(ByVal keyword As String)
 
     ' 每次输入变化递增版本号，立即作废上一次未到期的防抖计时
     mInputSeq = mInputSeq + 1
+    mPendingQuickIndex = 0
     Dim mySeq As Long
     mySeq = mInputSeq
 
@@ -401,13 +434,13 @@ Public Sub ApplySearch(ByVal keyword As String)
         Exit Sub
     End If
 
-    ' 未勾选[快捷]：保持纯文本过滤行为
+    ' 未勾选[快捷]：保持纯文本/拼音首字母过滤行为
     If Not mIsQuickRunMode Then
         RenderMacroUI kwTrim
         Exit Sub
     End If
 
-    ' 勾选[快捷]：解析 "筛选前缀 + 尾部序号"（支持 "stp 3"、"stp 12" 或连打 "23"）
+    ' 勾选[快捷]：解析 "筛选前缀 + 尾部序号"（支持 "dc 1"、"stp 3"、"dc1" 或纯数字 "3"）
     Dim rawText As String
     rawText = mTxtSearch.text
     Dim baseKw As String
@@ -416,13 +449,16 @@ Public Sub ApplySearch(ByVal keyword As String)
     hasQuickTarget = TryParseQuickInput(rawText, kwTrim, baseKw, targetIdx)
 
     If hasQuickTarget Then
-        ' 先确保界面展示的是前缀筛选出的编号列表（1. 2. 3...），方便用户确认
+        ' 先确保界面展示的是目标筛选词对应的编号列表（1. 2. 3...），方便用户确认
         If StrComp(mLastRenderedKw, baseKw, vbTextCompare) <> 0 Then
             RenderMacroUI baseKw
         End If
 
+        mPendingQuickIndex = targetIdx
+
         ' 启动防抖等待（DEBOUNCE_MS）：若期间用户继续敲键（如从 1 敲到 12，或退格），mInputSeq 变化会自动取消本次触发
         If WaitDebounce(mySeq, DEBOUNCE_MS) Then
+            mPendingQuickIndex = 0
             If targetIdx >= 1 And Not mBtnHandlers Is Nothing Then
                 If targetIdx <= mBtnHandlers.count Then
                     Dim targetHandler As Cls_allBTNEVT
@@ -501,6 +537,22 @@ Private Function TryParseQuickInput(ByVal rawText As String, _
                     outBaseKw = candPrefix
                     outIndex = idxVal
                     TryParseQuickInput = True
+                    Exit Function
+                End If
+            End If
+        End If
+    End If
+
+    ' 情况 C：纯数字直达（如直接输入 "1"、"3"、"12"，针对当前已渲染的编号列表触发）
+    If IsAllDigits(kwTrim) Then
+        If CountMatchedMacros(kwTrim) = 0 Then
+            Dim directIdx As Long
+            directIdx = CLng(kwTrim)
+            If directIdx > 0 And Not mBtnHandlers Is Nothing Then
+                If directIdx <= mBtnHandlers.count Then
+                    outBaseKw = mLastRenderedKw
+                    outIndex = directIdx
+                    TryParseQuickInput = True
                 End If
             End If
         End If
@@ -575,8 +627,15 @@ Public Sub ExecuteFirstMatchedMacro()
     If mBtnHandlers Is Nothing Then Exit Sub
     If mBtnHandlers.count = 0 Then Exit Sub
 
-    Dim firstHandler As Cls_allBTNEVT
-    Set firstHandler = mBtnHandlers(1)
+    Dim runIdx As Long
+    runIdx = 1
+    If mPendingQuickIndex >= 1 And mPendingQuickIndex <= mBtnHandlers.count Then
+        runIdx = mPendingQuickIndex
+    End If
+    mPendingQuickIndex = 0
+
+    Dim targetHandler As Cls_allBTNEVT
+    Set targetHandler = mBtnHandlers(runIdx)
 
     If mIsQuickRunMode And Len(GetEffectiveSearchKeyword()) > 0 Then
         ShowSearchPlaceholder
@@ -584,7 +643,7 @@ Public Sub ExecuteFirstMatchedMacro()
     End If
 
     On Error Resume Next
-    firstHandler.TriggerClick
+    targetHandler.TriggerClick
     On Error GoTo 0
 End Sub
 
@@ -615,9 +674,9 @@ Private Function MeasureTextWidthPt(ByVal txt As String, Optional ByVal fontSize
     For i = 1 To Len(txt)
         chCode = AscW(Mid$(txt, i, 1))
         If chCode < 0 Or chCode > 255 Then
-            totalW = totalW + 9# * scaleRatio
+            totalW = totalW + 8.2 * scaleRatio
         Else
-            totalW = totalW + 5# * scaleRatio
+            totalW = totalW + 4.4 * scaleRatio
         End If
     Next i
     MeasureTextWidthPt = totalW
@@ -625,10 +684,10 @@ End Function
 
 Private Function CalcUnifiedButtonWidth(ByVal groups As Collection, ByVal kw As String) As Single
     Dim maxTextW As Single
-    maxTextW = 54
+    maxTextW = 44
 
     Dim showNum As Boolean
-    showNum = (mIsQuickRunMode And Len(kw) > 0)
+    showNum = mIsQuickRunMode
 
     Dim seqNo As Long: seqNo = 0
     Dim grpKey As Variant, btnInfos As Object, info As Variant
@@ -653,11 +712,11 @@ Private Function CalcUnifiedButtonWidth(ByVal groups As Collection, ByVal kw As 
     Dim grpName As Variant
     For Each grpName In groups
         Dim gw As Single
-        gw = MeasureTextWidthPt("+ " & Trim$(CStr(grpName)) & " +", FONT_SIZE_GROUP)
+        gw = MeasureTextWidthPt(" " & Trim$(CStr(grpName)), FONT_SIZE_GROUP) + BADGE_W + 6
         If gw > maxTextW Then maxTextW = gw
     Next grpName
 
-    CalcUnifiedButtonWidth = maxTextW + 10
+    CalcUnifiedButtonWidth = maxTextW + 6
 End Function
 
 
@@ -681,7 +740,7 @@ Private Sub RenderMacroUI(ByVal keyword As String)
     Dim isSearching As Boolean
     isSearching = (Len(kwTrim) > 0)
     Dim showQuickNum As Boolean
-    showQuickNum = (mIsQuickRunMode And isSearching)
+    showQuickNum = mIsQuickRunMode
 
     Dim groups As Collection
     Set groups = CollectFilteredGroups(kwTrim)
@@ -709,7 +768,7 @@ Private Sub RenderMacroUI(ByVal keyword As String)
     sbWidth = IIf(needScroll, SCROLLBAR_W, 0)
 
     Dim minTopW As Single
-    minTopW = MARGIN_X * 2 + 116
+    minTopW = MARGIN_X * 2 + 98
 
     Dim contentW As Single
     If mIsAccordionMode Then
@@ -754,15 +813,18 @@ Private Sub RenderMacroUI(ByVal keyword As String)
             isExpanded = (StrComp(gStr, mExpandedGroup, vbTextCompare) = 0)
         End If
 
+        Dim grpItemCount As Long
+        grpItemCount = CountGroupMatchedItems(gStr, kwTrim)
+
         ' 记录当前分组卡片起始 Y 坐标
         Dim cardStartY As Single
         cardStartY = curY + 1
 
         ctrlIdx = ctrlIdx + 1
         If mIsAccordionMode Then
-            RenderCenteredAccordionHeader gStr, isExpanded, curY, innerW, ctrlIdx
+            RenderCenteredAccordionHeader gStr, grpItemCount, isExpanded, curY, innerW, ctrlIdx
         Else
-            RenderCenteredFlowHeader gStr, curY, innerW, ctrlIdx
+            RenderCenteredFlowHeader gStr, grpItemCount, curY, innerW, ctrlIdx
         End If
 
         If isExpanded Then
@@ -924,7 +986,7 @@ End Sub
 
 Private Sub RenderEmptyResult(ByVal kwTrim As String)
     Dim minTopW As Single
-    minTopW = MARGIN_X * 2 + 116
+    minTopW = MARGIN_X * 2 + 98
     ApplyResponsiveWidth minTopW
 
     Dim innerW As Single
@@ -980,73 +1042,144 @@ Private Sub ApplyResponsiveWidth(ByVal targetInsideW As Single)
     mChkQuick.Left = MARGIN_X + (itemW + 2) * 2
     mChkQuick.Width = itemW
 
-    ' 第 3 行：状态提示条与底线
+    ' 第 3 行：状态提示条与底线（根据当前宽度自动 1 行 / 2 行）
     lblProductInfo.Left = MARGIN_X
     lblProductInfo.Width = realInsideW - MARGIN_X * 2
+    SyncStatusBarHeight
     mTopDivider.Left = MARGIN_X
     mTopDivider.Width = realInsideW - MARGIN_X * 2
 
     mFraMain.Width = realInsideW
-    lblAuthor.Left = MARGIN_X
-    lblAuthor.Width = realInsideW - MARGIN_X * 2
+    If Not mFooterDivider Is Nothing Then
+        mFooterDivider.Left = 0
+        mFooterDivider.Width = realInsideW
+    End If
+    lblAuthor.Left = 0
+    lblAuthor.Width = realInsideW
+End Sub
+
+
+Private Sub SyncStatusBarHeight()
+    If lblProductInfo Is Nothing Then Exit Sub
+
+    Dim availW As Single
+    availW = lblProductInfo.Width - 6
+    If availW < 20 Then availW = 20
+
+    Dim needTwoLines As Boolean
+    needTwoLines = (MeasureTextWidthPt(Trim$(lblProductInfo.Caption), FONT_SIZE_STATUS) > availW)
+
+    Dim targetStatusH As Single
+    If needTwoLines Then
+        targetStatusH = STATUS_H_2
+        lblProductInfo.Caption = Trim$(lblProductInfo.Caption)
+    Else
+        targetStatusH = STATUS_H_1
+    End If
+
+    Dim targetTopBarH As Single
+    targetTopBarH = TOP_BAR_H + (targetStatusH - STATUS_H_1)
+    mCurTopBarH = targetTopBarH
+
+    lblProductInfo.Height = targetStatusH
+    If Not mTopBar Is Nothing Then mTopBar.Height = targetTopBarH
+    If Not mTopDivider Is Nothing Then mTopDivider.Top = targetTopBarH - 1
+    If Not mFraMain Is Nothing Then mFraMain.Top = targetTopBarH
 End Sub
 
 
 Private Sub FinalizeChromeHeight(ByVal targetFrameH As Single)
     mFraMain.Height = targetFrameH
-    lblAuthor.Top = TOP_BAR_H + targetFrameH + 2
+    If Not mFooterDivider Is Nothing Then
+        mFooterDivider.Top = mCurTopBarH + targetFrameH + 1
+    End If
+    lblAuthor.Top = mCurTopBarH + targetFrameH + 2
 
     Dim borderH As Single
     borderH = Me.Height - Me.InsideHeight
-    Me.Height = TOP_BAR_H + targetFrameH + AUTHOR_H + 4 + borderH
+    Me.Height = mCurTopBarH + targetFrameH + AUTHOR_H + 4 + borderH
 End Sub
 
 
 '==========================================================================
-' 分组标题行与整组统一淡蓝卡片框渲染（标题色块 + 整组统一淡蓝实线外框）
+' 分组标题行与整组统一浅灰卡片框渲染（左对齐箭头 + 标题 + 右侧纯白计数角标）
 '==========================================================================
-Private Sub RenderCenteredAccordionHeader(ByVal grpName As String, ByVal isExpanded As Boolean, ByRef curY As Single, ByVal innerW As Single, ByVal idx As Long)
-    Dim dispText As String
-    If isExpanded Then
-        dispText = "△△" & grpName & "△△"
-    Else
-        dispText = "▼▼" & grpName & "▼▼"
-    End If
-
-    Dim accentColor As Long
+Private Sub RenderCenteredAccordionHeader(ByVal grpName As String, ByVal itemCount As Long, ByVal isExpanded As Boolean, ByRef curY As Single, ByVal innerW As Single, ByVal idx As Long)
+    Dim arrowGlyph As String
     Dim rowBgColor As Long
+    Dim titleColor As Long
+    titleColor = KCL.ParseHex(CLR_TEXT_PRIMARY)
+
     If isExpanded Then
-        accentColor = KCL.ParseHex(CLR_ACCENT_BLUE)
+        arrowGlyph = ChrW(&H25BE)
         rowBgColor = KCL.ParseHex(CLR_GRP_BG_EXPANDED)
     Else
-        accentColor = KCL.ParseHex(CLR_TEXT_MUTED)
+        arrowGlyph = ChrW(&H203A)
         rowBgColor = KCL.ParseHex(CLR_GRP_BG_COLLAPSED)
     End If
+
+    Dim dispText As String
+    dispText = " " & arrowGlyph & " " & grpName
+
+    Dim hdrLeft As Single
+    Dim hdrTop As Single
+    Dim hdrW As Single
+    If isExpanded Then
+        hdrLeft = MARGIN_X + 1
+        hdrTop = curY + 2
+        hdrW = innerW - MARGIN_X * 2 - 2
+    Else
+        hdrLeft = MARGIN_X
+        hdrTop = curY + 1
+        hdrW = innerW - MARGIN_X * 2
+    End If
+
+    Dim clrHdrBrd As Long: clrHdrBrd = KCL.ParseHex(CLR_HDR_BORDER)
 
     Dim lblHdr As MSForms.Label
     Set lblHdr = mFraMain.Controls.Add("Forms.Label.1", "lblAccHdr_" & idx, True)
     With lblHdr
         .Caption = dispText
-        If isExpanded Then
-            ' 展开态：色块内嵌于整组淡蓝卡片外框顶部，与卡片内边距严丝合缝
-            .Left = MARGIN_X + 1
-            .Top = curY + 2
-            .Width = innerW - MARGIN_X * 2 - 2
-        Else
-            ' 收起态：无边框折叠条
-            .Left = MARGIN_X
-            .Top = curY + 1
-            .Width = innerW - MARGIN_X * 2
-        End If
+        .Left = hdrLeft
+        .Top = hdrTop
+        .Width = hdrW
         .Height = HDR_H
-        .TextAlign = fmTextAlignCenter
+        .TextAlign = fmTextAlignLeft
         .BackStyle = fmBackStyleOpaque
         .BackColor = rowBgColor
-        .ForeColor = accentColor
-        .BorderStyle = fmBorderStyleNone
+        .ForeColor = titleColor
+        If isExpanded Then
+            .BorderStyle = fmBorderStyleNone
+        Else
+            .BorderStyle = fmBorderStyleSingle
+            .BorderColor = clrHdrBrd
+        End If
         .Font.Size = FONT_SIZE_GROUP
-        .Font.Bold = isExpanded
+        .Font.Bold = True
+        .WordWrap = False
+        .AutoSize = False
         .ControlTipText = "点击" & IIf(isExpanded, "收起", "展开") & " [" & grpName & "]"
+    End With
+
+    Dim lblCnt As MSForms.Label
+    Set lblCnt = mFraMain.Controls.Add("Forms.Label.1", "lblAccCnt_" & idx, True)
+    With lblCnt
+        .Caption = CStr(itemCount)
+        .Left = hdrLeft + hdrW - BADGE_W - 2
+        .Top = hdrTop + 2
+        .Width = BADGE_W
+        .Height = HDR_H - 4
+        .TextAlign = fmTextAlignCenter
+        .BackStyle = fmBackStyleOpaque
+        .BackColor = KCL.ParseHex(CLR_BTN_BG)
+        .BorderStyle = fmBorderStyleSingle
+        .BorderColor = clrHdrBrd
+        .ForeColor = KCL.ParseHex(CLR_BADGE_TEXT)
+        .Font.Size = FONT_SIZE_BADGE
+        .Font.Bold = False
+        .WordWrap = False
+        .AutoSize = False
+        .ControlTipText = lblHdr.ControlTipText
     End With
 
     Dim tabH As Cls_TabHandler
@@ -1056,30 +1189,86 @@ Private Sub RenderCenteredAccordionHeader(ByVal grpName As String, ByVal isExpan
     Set tabH.OnGroupSelect = Me
     mTabHandlers.Add tabH
 
+    Dim tabCntH As Cls_TabHandler
+    Set tabCntH = New Cls_TabHandler
+    Set tabCntH.LblHeader = lblCnt
+    tabCntH.GroupName = grpName
+    Set tabCntH.OnGroupSelect = Me
+    mTabHandlers.Add tabCntH
+
     curY = curY + HDR_H + 2
 End Sub
 
 
-Private Sub RenderCenteredFlowHeader(ByVal grpName As String, ByRef curY As Single, ByVal innerW As Single, ByVal idx As Long)
+Private Sub RenderCenteredFlowHeader(ByVal grpName As String, ByVal itemCount As Long, ByRef curY As Single, ByVal innerW As Single, ByVal idx As Long)
+    Dim hdrLeft As Single: hdrLeft = MARGIN_X + 1
+    Dim hdrTop As Single: hdrTop = curY + 2
+    Dim hdrW As Single: hdrW = innerW - MARGIN_X * 2 - 2
+    Dim clrHdrBrd As Long: clrHdrBrd = KCL.ParseHex(CLR_HDR_BORDER)
+
     Dim lblGrp As MSForms.Label
     Set lblGrp = mFraMain.Controls.Add("Forms.Label.1", "lblFlowHdr_" & idx, True)
     With lblGrp
-        .Caption = "- " & grpName & " -"
-        .Left = MARGIN_X + 1
-        .Top = curY + 2
-        .Width = innerW - MARGIN_X * 2 - 2
+        .Caption = " " & ChrW(&H25BE) & " " & grpName
+        .Left = hdrLeft
+        .Top = hdrTop
+        .Width = hdrW
         .Height = HDR_H
-        .TextAlign = fmTextAlignCenter
+        .TextAlign = fmTextAlignLeft
         .BackStyle = fmBackStyleOpaque
         .BackColor = KCL.ParseHex(CLR_GRP_BG_EXPANDED)
-        .ForeColor = KCL.ParseHex(CLR_ACCENT_BLUE)
+        .ForeColor = KCL.ParseHex(CLR_TEXT_PRIMARY)
         .BorderStyle = fmBorderStyleNone
         .Font.Bold = True
         .Font.Size = FONT_SIZE_GROUP
+        .WordWrap = False
+        .AutoSize = False
+    End With
+
+    Dim lblCnt As MSForms.Label
+    Set lblCnt = mFraMain.Controls.Add("Forms.Label.1", "lblFlowCnt_" & idx, True)
+    With lblCnt
+        .Caption = CStr(itemCount)
+        .Left = hdrLeft + hdrW - BADGE_W - 2
+        .Top = hdrTop + 2
+        .Width = BADGE_W
+        .Height = HDR_H - 4
+        .TextAlign = fmTextAlignCenter
+        .BackStyle = fmBackStyleOpaque
+        .BackColor = KCL.ParseHex(CLR_BTN_BG)
+        .BorderStyle = fmBorderStyleSingle
+        .BorderColor = clrHdrBrd
+        .ForeColor = KCL.ParseHex(CLR_BADGE_TEXT)
+        .Font.Size = FONT_SIZE_BADGE
+        .Font.Bold = False
+        .WordWrap = False
+        .AutoSize = False
     End With
 
     curY = curY + HDR_H + 2
 End Sub
+
+
+Private Function CountGroupMatchedItems(ByVal grpName As String, ByVal kw As String) As Long
+    Dim cnt As Long: cnt = 0
+    If mInfoLst Is Nothing Or mPageMap Is Nothing Then
+        CountGroupMatchedItems = 0
+        Exit Function
+    End If
+
+    Dim grpKey As Variant, btnInfos As Object, info As Variant
+    For Each grpKey In mInfoLst.keys
+        If mPageMap.Exists(grpKey) Then
+            If StrComp(CStr(mPageMap(grpKey)), grpName, vbTextCompare) = 0 Then
+                Set btnInfos = mInfoLst(grpKey)
+                For Each info In btnInfos
+                    If IsMatchKeyword(info, kw) Then cnt = cnt + 1
+                Next info
+            End If
+        End If
+    Next grpKey
+    CountGroupMatchedItems = cnt
+End Function
 
 
 Private Sub RenderExpandedGroupCardBox(ByVal cardX As Single, _
@@ -1182,9 +1371,198 @@ Private Function IsMatchKeyword(ByVal info As Object, ByVal kw As String) As Boo
         IsMatchKeyword = True
         Exit Function
     End If
+
+    Dim kwLower As String
+    kwLower = LCase$(kw)
+
     Dim target As String
     target = LCase$(CStr(info("Caption")) & "|" & CStr(info("mdl_name")) & "|" & CStr(info("_GroupTitle")) & "|" & CStr(info("ControlTipText")))
-    IsMatchKeyword = (InStr(target, LCase$(kw)) > 0)
+    If InStr(target, kwLower) > 0 Then
+        IsMatchKeyword = True
+        Exit Function
+    End If
+
+    ' 仅在纯英文/数字查询时启用拼音首字母匹配（忽略空格/斜杠等分隔符，例如 "jhm" 匹配 "件号/名批处理"）
+    If IsPureAsciiPinyinQuery(kwLower) Then
+        Dim pyStr As String
+        pyStr = GetCachedPinyin(info)
+        If InStr(pyStr, StripSearchPunctuation(kwLower)) > 0 Then
+            IsMatchKeyword = True
+            Exit Function
+        End If
+    End If
+
+    IsMatchKeyword = False
+End Function
+
+
+Private Function IsPureAsciiPinyinQuery(ByVal s As String) As Boolean
+    IsPureAsciiPinyinQuery = False
+    Dim i As Long, chCode As Long, hasAlphaNum As Boolean
+    hasAlphaNum = False
+    For i = 1 To Len(s)
+        chCode = AscW(Mid$(s, i, 1))
+        If (chCode >= 97 And chCode <= 122) Or (chCode >= 48 And chCode <= 57) Then
+            hasAlphaNum = True
+        ElseIf chCode <> 32 And chCode <> 47 And chCode <> 45 And chCode <> 95 Then
+            Exit Function
+        End If
+    Next i
+    IsPureAsciiPinyinQuery = hasAlphaNum
+End Function
+
+
+'==========================================================================
+' 纯 VBA GB2312 拼音首字母引擎（零外部依赖，结果缓存至 mPinyinCache）
+'==========================================================================
+Private Sub BuildPinyinCache()
+    On Error Resume Next
+    Set mPinyinCache = CreateObject("Scripting.Dictionary")
+    mPinyinCache.compareMode = vbTextCompare
+    On Error GoTo 0
+    If mPinyinCache Is Nothing Or mInfoLst Is Nothing Or mPageMap Is Nothing Then Exit Sub
+
+    Dim grpKey As Variant, btnInfos As Object, info As Variant
+    For Each grpKey In mInfoLst.keys
+        If mPageMap.Exists(grpKey) Then
+            Set btnInfos = mInfoLst(grpKey)
+            For Each info In btnInfos
+                Call GetCachedPinyin(info)
+            Next info
+        End If
+    Next grpKey
+End Sub
+
+
+Private Function GetCachedPinyin(ByVal info As Object) As String
+    Dim cacheKey As String
+    cacheKey = CStr(info("mdl_name")) & "|" & CStr(info("Caption"))
+
+    If mPinyinCache Is Nothing Then
+        On Error Resume Next
+        Set mPinyinCache = CreateObject("Scripting.Dictionary")
+        mPinyinCache.compareMode = vbTextCompare
+        On Error GoTo 0
+    End If
+
+    If Not mPinyinCache Is Nothing Then
+        If mPinyinCache.Exists(cacheKey) Then
+            GetCachedPinyin = CStr(mPinyinCache(cacheKey))
+            Exit Function
+        End If
+    End If
+
+    Dim pyCap As String
+    pyCap = ToPinyinInitials(CStr(info("Caption")))
+    Dim pyGrp As String
+    pyGrp = ToPinyinInitials(CStr(info("_GroupTitle")))
+    Dim pyTip As String
+    pyTip = ToPinyinInitials(CStr(info("ControlTipText")))
+    Dim combined As String
+    combined = pyCap & "|" & pyGrp & "|" & pyTip
+
+    If Not mPinyinCache Is Nothing Then
+        mPinyinCache.Add cacheKey, combined
+    End If
+    GetCachedPinyin = combined
+End Function
+
+
+Private Function StripSearchPunctuation(ByVal s As String) As String
+    Dim i As Long, ch As String, res As String
+    res = ""
+    For i = 1 To Len(s)
+        ch = Mid$(s, i, 1)
+        If (ch >= "a" And ch <= "z") Or (ch >= "0" And ch <= "9") Then
+            res = res & ch
+        End If
+    Next i
+    StripSearchPunctuation = res
+End Function
+
+
+Private Function ToPinyinInitials(ByVal txt As String) As String
+    Dim i As Long, ch As String, chCode As Long, py As String, res As String
+    res = ""
+    For i = 1 To Len(txt)
+        ch = Mid$(txt, i, 1)
+        chCode = AscW(ch)
+        If chCode >= 48 And chCode <= 57 Then
+            res = res & ch
+        ElseIf chCode >= 65 And chCode <= 90 Then
+            res = res & Chr$(chCode + 32)
+        ElseIf chCode >= 97 And chCode <= 122 Then
+            res = res & ch
+        ElseIf chCode < 0 Or chCode > 255 Then
+            py = GetCharPinyinInitial(ch)
+            If Len(py) > 0 Then res = res & py
+        End If
+    Next i
+    ToPinyinInitials = res
+End Function
+
+
+Private Function GetCharPinyinInitial(ByVal ch As String) As String
+    GetCharPinyinInitial = ""
+    Dim code As Long
+    On Error Resume Next
+    code = CLng(Asc(ch))
+    If Err.Number <> 0 Then
+        Err.Clear
+        On Error GoTo 0
+        Exit Function
+    End If
+    On Error GoTo 0
+
+    If code < -20319 Or code > -10247 Then Exit Function
+
+    If code <= -20284 Then
+        GetCharPinyinInitial = "a"
+    ElseIf code <= -19776 Then
+        GetCharPinyinInitial = "b"
+    ElseIf code <= -19219 Then
+        GetCharPinyinInitial = "c"
+    ElseIf code <= -18711 Then
+        GetCharPinyinInitial = "d"
+    ElseIf code <= -18527 Then
+        GetCharPinyinInitial = "e"
+    ElseIf code <= -18240 Then
+        GetCharPinyinInitial = "f"
+    ElseIf code <= -17923 Then
+        GetCharPinyinInitial = "g"
+    ElseIf code <= -17418 Then
+        GetCharPinyinInitial = "h"
+    ElseIf code <= -16475 Then
+        GetCharPinyinInitial = "j"
+    ElseIf code <= -16213 Then
+        GetCharPinyinInitial = "k"
+    ElseIf code <= -15641 Then
+        GetCharPinyinInitial = "l"
+    ElseIf code <= -15166 Then
+        GetCharPinyinInitial = "m"
+    ElseIf code <= -14923 Then
+        GetCharPinyinInitial = "n"
+    ElseIf code <= -14915 Then
+        GetCharPinyinInitial = "o"
+    ElseIf code <= -14631 Then
+        GetCharPinyinInitial = "p"
+    ElseIf code <= -14150 Then
+        GetCharPinyinInitial = "q"
+    ElseIf code <= -14091 Then
+        GetCharPinyinInitial = "r"
+    ElseIf code <= -13319 Then
+        GetCharPinyinInitial = "s"
+    ElseIf code <= -12839 Then
+        GetCharPinyinInitial = "t"
+    ElseIf code <= -12557 Then
+        GetCharPinyinInitial = "w"
+    ElseIf code <= -11848 Then
+        GetCharPinyinInitial = "x"
+    ElseIf code <= -11056 Then
+        GetCharPinyinInitial = "y"
+    Else
+        GetCharPinyinInitial = "z"
+    End If
 End Function
 
 
@@ -1228,23 +1606,42 @@ End Sub
 
 Private Sub UpdateProductInfo()
     If lblProductInfo Is Nothing Then Exit Sub
-    Dim msg As String, bgHex As String, fgCol As Long
+    Dim msg As String, bgHex As String, brdHex As String, fgCol As Long
+    Dim tipText As String
     bgHex = CLR_STATUS_WARN
+    brdHex = CLR_STATUS_WARN_BRD
     fgCol = KCL.ParseHex(CLR_TEXT_PRIMARY)
-    msg = "单击选择被操作产品"
+    msg = " 单击选择被操作产品"
+    tipText = "左键点击：选择/切换目标产品 | 右键点击：清空当前产品选择"
 
     If Not prdObserver Is Nothing Then
         If Not prdObserver.CurrentProduct Is Nothing Then
             On Error Resume Next
-            msg = prdObserver.CurrentProduct.partNumber & " 待修改"
+            Dim pn As String
+            pn = CStr(prdObserver.CurrentProduct.partNumber)
+            msg = " " & pn & " 待修改"
+            tipText = pn & "（左键切换 | 右键清空）"
             bgHex = CLR_STATUS_OK
+            brdHex = CLR_STATUS_OK_BRD
             On Error GoTo 0
         End If
     End If
 
+    Dim prevTopBarH As Single
+    prevTopBarH = mCurTopBarH
+
     lblProductInfo.Caption = msg
     lblProductInfo.BackColor = KCL.ParseHex(bgHex)
+    lblProductInfo.BorderColor = KCL.ParseHex(brdHex)
     lblProductInfo.ForeColor = fgCol
+    lblProductInfo.ControlTipText = tipText
+
+    SyncStatusBarHeight
+    If mCurTopBarH <> prevTopBarH And Not mFraMain Is Nothing Then
+        If mFraMain.Height > 0 Then
+            FinalizeChromeHeight mFraMain.Height
+        End If
+    End If
 End Sub
 
 Private Sub lblProductInfo_MouseUp(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal y As Single)

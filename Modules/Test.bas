@@ -148,7 +148,7 @@ Private Function CreateParamPoint(ByVal hsf As Object, _
 
     ' 1. 直接获取点对象的 X, Y, Z 坐标参数对象（绝不依赖 SubList 索引顺序）
     Dim pX As Object: Set pX = pt.x
-    Dim pY As Object: Set pY = pt.y
+    Dim py As Object: Set py = pt.y
     Dim pZ As Object: Set pZ = pt.Z
 
     ' 2. 自动获取基准点 ori 在公式编辑器中的标准引用名称（如 `udf_spw3c\ori`）
@@ -158,7 +158,7 @@ Private Function CreateParamPoint(ByVal hsf As Object, _
 
     ' 3. 创建知识工程公式：ori坐标 + 含 weld_r 的偏置表达式
     rels.CreateFormula ptName & "_FX", "", pX, oriRefName & "->coord(1) + (" & dxFormula & ")"
-    rels.CreateFormula ptName & "_FY", "", pY, oriRefName & "->coord(2) + (" & dyFormula & ")"
+    rels.CreateFormula ptName & "_FY", "", py, oriRefName & "->coord(2) + (" & dyFormula & ")"
     rels.CreateFormula ptName & "_FZ", "", pZ, oriRefName & "->coord(3) + (" & dzFormula & ")"
 
     Set CreateParamPoint = pt
