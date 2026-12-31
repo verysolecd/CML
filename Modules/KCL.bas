@@ -1,21 +1,31 @@
 Option Explicit
+
+' === 剪贴板与窗口置顶 API ===
 Private Declare PtrSafe Function OpenClipboard Lib "user32" (ByVal hwnd As LongPtr) As Long
 Private Declare PtrSafe Function EmptyClipboard Lib "user32" () As Long
 Private Declare PtrSafe Function CloseClipboard Lib "user32" () As Long
 Private Declare PtrSafe Function SetClipboardData Lib "user32" (ByVal wFormat As Long, ByVal hMem As LongPtr) As LongPtr
-#If VBA7 Then
-    Private Declare PtrSafe Function timeGetTime Lib "winmm.dll" () As Long
-    Private Declare PtrSafe Function SetForegroundWindow Lib "user32" (ByVal hwnd As LongPtr) As Long
-    Private Declare PtrSafe Function ShowWindow Lib "user32" (ByVal hwnd As LongPtr, ByVal nCmdShow As Long) As Long
-#Else
-    Private Declare Function timeGetTime Lib "winmm.dll" () As Long
-    Private Declare Function SetForegroundWindow Lib "user32" (ByVal hwnd As Long) As Long
-    Private Declare Function ShowWindow Lib "user32" (ByVal hwnd As Long, ByVal nCmdShow As Long) As Long
-#End If
+Private Declare PtrSafe Function SetForegroundWindow Lib "user32" (ByVal hwnd As LongPtr) As Long
+Private Declare PtrSafe Function ShowWindow Lib "user32" (ByVal hwnd As LongPtr, ByVal nCmdShow As Long) As Long
+Private Declare PtrSafe Function timeGetTime Lib "winmm.dll" () As Long
 
+' === 文件夹选择弹窗 Unicode API ===
+Private Declare PtrSafe Function SHBrowseForFolderW Lib "shell32.dll" (lpbi As BROWSEINFOW) As LongPtr
+Private Declare PtrSafe Function SHGetPathFromIDListW Lib "shell32.dll" (ByVal pidl As LongPtr, ByVal pszPath As LongPtr) As Long
+Private Declare PtrSafe Sub CoTaskMemFree Lib "ole32.dll" (ByVal pv As LongPtr)
+Private Declare PtrSafe Function SendMessageW Lib "user32.dll" (ByVal hwnd As LongPtr, ByVal wMsg As Long, ByVal wParam As LongPtr, ByVal lParam As LongPtr) As LongPtr
 
-
-
+Private mInitBrowseDir As String
+Private Type BROWSEINFOW
+    hOwner As LongPtr
+    pidlRoot As LongPtr
+    pszDisplayName As LongPtr
+    lpszTitle As LongPtr
+    ulFlags As Long
+    lpfn As LongPtr
+    lParam As LongPtr
+    iImage As Long
+End Type
 
 Public Type Bomline
     level           As Integer        ' 层级
@@ -55,18 +65,16 @@ Public Type ParamItem
     Description     As String
 End Type
 
-
-Public rootDoc
+Public rootDoc As Object
 Public rootPrd  As Object
 Public xlApp As Object
-Public gwb As Object
-Public gws  As Object
+Public gwb As Object, gws As Object
+
 Public PDM As Cls_PDM
 Public XLM As Cls_XLM
 Public g_allPN As Object
 Public g_Picpath
 Public g_Btn
-
 
 ' 常量定义
 Private Const SW_MAXIMIZE = 3
@@ -74,9 +82,6 @@ Private Const SW_NORMAL = 1
 Private mSW& ' 秒表开始时间
 Private m_Fso As Object
 Private m_RegEx As Object
-
-
-
 '*****计时相关函数*****
 ' 启动秒表
 Private Const mdlname As String = "KCL"
@@ -88,6 +93,41 @@ End Sub
 Function SW_GetTime#()
     SW_GetTime = IIf(mSW = 0, -1, (timeGetTime - mSW) * 0.001)
 End Function
+
+Public Sub AddmdlName()
+    Dim vbComp As Object
+    Dim codemod As Object
+    Dim i As Long, startline As Long, prockind As Long
+    Dim searchStartLine As Long, searchStartCol As Long
+    Dim searchEndLine As Long, searchEndCol As Long
+    Dim declText As String, constName As String, procName As String
+    constName = "mdlname"
+    Dim vbprj As Object: Set vbprj = KCL.GetApc().ExecutingProject.VBProject
+    Dim colls: Set colls = vbprj.VBComponents
+    For Each vbComp In colls
+        Set codemod = vbComp.CodeModule
+        For i = 1 To codemod.CountOfLines
+            procName = codemod.ProcOfLine(i, prockind)
+            If procName <> "" Then
+                startline = codemod.ProcBodyLine(procName, prockind)
+                searchStartLine = 1
+                searchStartCol = 1
+                searchEndLine = startline
+                searchEndCol = -1
+                declText = "Private Const " & constName & " As String = """ & vbComp.Name & """"
+                ' Use variables for Find arguments
+                If Not codemod.Find("Const " & constName, searchStartLine, searchStartCol, searchEndLine, searchEndCol) Then
+                    codemod.InsertLines startline, declText
+                Else
+                    codemod.ReplaceLine searchStartLine, declText
+                End If
+                Exit For
+            End If
+        Next i
+    Next vbComp
+        MsgBox "已增加模组名变量 mdlname", vbInformation, "已增加模组名变量 mdlname"
+End Sub
+
 '*****CATIA相关函数*****=================================================
 ' 循环选择项目
 Sub LoopSel()
@@ -137,47 +177,134 @@ Function checkDocType(ByVal docTypes As Variant)
     End If
     checkDocType = True
 End Function
+' =========================================================================
+' KCL 选择函数统一升级补丁（建议直接替换 KCL.bas 中的对应选择函数区域）
+' 包含:
+'   1. ResolvePrd     : 全工程统一产品解析器（单零件直取 -> 预选单个 -> 状态栏缓存 -> 交互点选）
+'   2. SetTargetPrd   : 顶部状态栏左键选件（支持清空预选后重选）
+'   3. FreeTargetPrd  : 顶部状态栏右键清空
+'   4. SelectElement / SelectItem / selPrd / Selectmulti : 统一过滤器校验与选区保护
+' =========================================================================
 
-'按信息和filter选择产品
-Function selPrd(ByVal msg$, _
-                    Optional ByVal filter As Variant = Empty)
-                    
-    If checkDocType("partdocument") Then
-        Set selPrd = CATIA.ActiveDocument.Product
+' --- 1. 全工程统一目标产品解析器 ---
+' 优先级: 单零件直取 -> 预选单个有效Product -> PDM.CurrentProduct(可选,且校验归属当前文档) -> 交互点选(或回退根节点)
+Public Function ResolvePrd(Optional ByVal promptMsg As String = "请在结构树或3D视图中选择目标产品", _
+                           Optional ByVal usePdmCache As Boolean = True, _
+                           Optional ByVal fallbackRoot As Boolean = False, _
+                           Optional ByVal clearSelAfter As Boolean = True) As Object
+    Set ResolvePrd = Nothing
+    If Not CanExecute("ProductDocument,PartDocument") Then Exit Function
+
+    Dim oDoc As Document
+    Set oDoc = CATIA.ActiveDocument
+
+    ' Step 1: 单零件文档直接返回其 Product
+    If checkDocType("PartDocument") Then
+        Set ResolvePrd = oDoc.Product
         Exit Function
     End If
-    Dim se As SelectedElement
-    Set se = SelectElement(msg, filter)
-    If IsNothing(se) Then
-        Set selPrd = se
+
+    ' Step 2: 检查当前预选区（支持先选树节点或3D几何体，再点按钮）
+    Dim sel As Object
+    Set sel = oDoc.Selection
+    If sel.Count2 = 1 Then
+        Dim picked As Object
+        Set picked = ExtractProductFromSelElem(sel.Item2(1))
+        If Not picked Is Nothing Then
+            If clearSelAfter Then sel.Clear
+            Set ResolvePrd = picked
+            Exit Function
+        End If
+    ElseIf sel.Count2 > 1 Then
+        sel.Clear
+        MsgBox "检测到选中了多个对象，请仅预选单个产品或在下一步点选目标产品。", vbInformation, "选择提示"
+    End If
+
+    ' Step 3: 检查全局状态栏缓存 PDM.CurrentProduct（防止跨文档残留失效引用）
+    If usePdmCache And Not PDM Is Nothing Then
+        If Not PDM.CurrentProduct Is Nothing Then
+            If IsProductInActiveDoc(PDM.CurrentProduct, oDoc) Then
+                Set ResolvePrd = PDM.CurrentProduct
+                Exit Function
+            Else
+                ' 跨文档失效缓存自动清理，避免误操作或报错
+                Set PDM.CurrentProduct = Nothing
+            End If
+        End If
+    End If
+
+    ' Step 4: 回退根节点 或 弹出交互点选
+    If fallbackRoot Then
+        Set ResolvePrd = oDoc.Product
     Else
-        Set selPrd = se.LeafProduct
+        Set ResolvePrd = selPrd(promptMsg)
     End If
 End Function
 
-
-' 选择或切换当前全局操作产品 (PDM.CurrentProduct)
-' 优先读取结构树预选节点，未预选时调用 KCL.defPrd() 交互选择
-Public Function SetTargetPrd() As Boolean
-    SetTargetPrd = False
-    If Not KCL.CanExecute("ProductDocument,PartDocument") Then Exit Function
-    If PDM Is Nothing Then Set PDM = New Cls_PDM
-
-    Dim pickedPrd As Object
-    Set pickedPrd = Nothing
+' --- 内部辅助：安全从 SelectedElement 提取 Product（兼容 LeafProduct 与直接 Product 节点） ---
+Private Function ExtractProductFromSelElem(ByVal se As Object) As Object
+    Set ExtractProductFromSelElem = Nothing
+    If se Is Nothing Then Exit Function
     On Error Resume Next
-    Dim sel As Object
-    Set sel = CATIA.ActiveDocument.Selection
-    If Not sel Is Nothing Then
-        If sel.count > 0 Then
-            Set pickedPrd = sel.item(1).LeafProduct
+    Set ExtractProductFromSelElem = se.LeafProduct
+    If ExtractProductFromSelElem Is Nothing Then
+        If TypeName(se.Value) = "Product" Then
+            Set ExtractProductFromSelElem = se.Value
         End If
     End If
     Err.Clear
     On Error GoTo 0
+End Function
+
+' --- 内部辅助：校验缓存的 Product 是否仍属于当前激活文档（防止切换总成后引用失效） ---
+Private Function IsProductInActiveDoc(ByVal prd As Object, ByVal activeDoc As Document) As Boolean
+    IsProductInActiveDoc = False
+    If prd Is Nothing Or activeDoc Is Nothing Then Exit Function
+    On Error Resume Next
+    Dim chkName As String
+    chkName = prd.partNumber
+    If Err.Number <> 0 Then
+        Err.Clear
+        On Error GoTo 0
+        Exit Function
+    End If
+    Dim rootPrd As Object
+    Set rootPrd = activeDoc.Product
+    If rootPrd Is Nothing Then Exit Function
+    If prd Is rootPrd Then
+        IsProductInActiveDoc = True
+        Exit Function
+    End If
+    Dim cur As Object
+    Set cur = prd.Parent
+    Do While Not cur Is Nothing
+        If cur Is rootPrd Then
+            IsProductInActiveDoc = True
+            Exit Do
+        End If
+        If cur Is cur.Parent Then Exit Do
+        If TypeName(cur) = "ProductDocument" Or TypeName(cur) = "PartDocument" Or TypeName(cur) = "Document" Then Exit Do
+        Set cur = cur.Parent
+    Loop
+    Err.Clear
+    On Error GoTo 0
+End Function
+
+' --- 2. 顶部状态栏左键选件 / 右键清空（复用统一提取器） ---
+Public Function SetTargetPrd() As Boolean
+    SetTargetPrd = False
+    If Not CanExecute("ProductDocument,PartDocument") Then Exit Function
+    If PDM Is Nothing Then Set PDM = New Cls_PDM
+
+    Dim pickedPrd As Object: Set pickedPrd = Nothing
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
+    If sel.Count2 = 1 Then
+        Set pickedPrd = ExtractProductFromSelElem(sel.Item2(1))
+        If Not pickedPrd Is Nothing Then sel.Clear
+    End If
 
     If pickedPrd Is Nothing Then
-        Set pickedPrd = KCL.defPrd()
+        Set pickedPrd = defPrd()
     End If
 
     If Not pickedPrd Is Nothing Then
@@ -185,6 +312,79 @@ Public Function SetTargetPrd() As Boolean
         SetTargetPrd = True
     End If
 End Function
+
+
+' --- 3. 统一归一化过滤器转换与交互点选引擎 ---
+Private Function NormalizeFilter(ByVal filter As Variant) As Variant
+    If IsEmpty(filter) Then
+        NormalizeFilter = Array("AnyObject")
+    ElseIf VarType(filter) = vbString Then
+        If Trim$(CStr(filter)) = "" Then
+            NormalizeFilter = Array("AnyObject")
+        Else
+            NormalizeFilter = strToAry(CStr(filter))
+        End If
+    Else
+        NormalizeFilter = filter
+    End If
+End Function
+
+Public Function SelectElement(ByVal msg$, Optional ByVal filter As Variant = Empty) As SelectedElement
+    Set SelectElement = Nothing
+    If CATIA.Windows.count < 1 Then Exit Function
+    Dim fArr As Variant: fArr = NormalizeFilter(filter)
+    If Not checkFilterType(fArr) Then Exit Function
+
+    Dim sel: Set sel = CATIA.ActiveDocument.Selection
+    sel.Clear
+    Select Case sel.SelectElement2(fArr, msg, False)
+        Case "Cancel", "Undo", "Redo"
+            sel.Clear
+            Exit Function
+    End Select
+    If sel.Count2 > 0 Then Set SelectElement = sel.Item2(1)
+    sel.Clear
+End Function
+
+Public Function SelectItem(ByVal msg$, Optional ByVal filter As Variant = Empty) As AnyObject
+    Set SelectItem = Nothing
+    Dim se As SelectedElement
+    Set se = SelectElement(msg, filter)
+    If Not se Is Nothing Then Set SelectItem = se.Value
+End Function
+
+Public Function selPrd(ByVal msg$, Optional ByVal filter As Variant = Empty) As Product
+    Set selPrd = Nothing
+    If checkDocType("partdocument") Then
+        Set selPrd = CATIA.ActiveDocument.Product
+        Exit Function
+    End If
+    Dim fArr As Variant
+    If IsEmpty(filter) Then fArr = Array("Product") Else fArr = filter
+    Dim se As SelectedElement
+    Set se = SelectElement(msg, fArr)
+    If Not se Is Nothing Then
+        Set selPrd = ExtractProductFromSelElem(se)
+    End If
+End Function
+
+Public Function Selectmulti(ByVal msg$, Optional ByVal filter As Variant = Empty) As Object
+    Set Selectmulti = Nothing
+    If CATIA.Windows.count < 1 Then Exit Function
+    Dim fArr As Variant: fArr = NormalizeFilter(filter)
+    If Not checkFilterType(fArr) Then Exit Function
+
+    Dim sel: Set sel = CATIA.ActiveDocument.Selection
+    sel.Clear
+    Select Case sel.SelectElement3(fArr, msg, True, 2, True)
+        Case "Cancel", "Undo", "Redo"
+            sel.Clear
+            Exit Function
+    End Select
+    Set Selectmulti = sel
+End Function
+
+
 
 ' 清空当前全局操作产品 (PDM.CurrentProduct)
 Public Sub FreeTargetPrd()
@@ -304,51 +504,7 @@ End Function
 'SelectElement：拿选择凭证 → "我选了什么，在哪里，怎么引用它"' 选择项目 /产品/零件/body/几何图形集等
 
 
-''' @param:Msg-提示信息
-''' @param:Filter-array(string),string 选择过滤器(默认为AnyObject)
-''' @return:AnyObject
-Function SelectItem(ByVal msg$, _
-                    Optional ByVal filter As Variant = Empty)
-    Dim se As SelectedElement
-    Set se = SelectElement(msg, filter)
-    If IsNothing(se) Then
-        Set SelectItem = se
-    Else
-        Set SelectItem = se.Value
-    End If
-End Function
-' 选择元素
-''' @param:Msg-提示信息
-''' @param:Filter-array(string),string 选择过滤器(默认为AnyObject)
-''' @return:SelectedElement
-Function SelectElement(ByVal msg$, _
-                           Optional ByVal filter As Variant = Empty)
-    If IsEmpty(filter) Then filter = Array("AnyObject")
-    If VarType(filter) = vbString Then filter = strToAry(filter)
-    If Not checkFilterType(filter) Then Exit Function
-    Dim sel: Set sel = CATIA.ActiveDocument.Selection: sel.Clear
-    Select Case sel.SelectElement2(filter, msg, False)
-        Case "Cancel", "Undo", "Redo"
-             Set SelectElement = Nothing
-            Exit Function
-    End Select
-    Set SelectElement = sel.item(1)
-    sel.Clear
-End Function
-Function Selectmulti(ByVal msg$, _
-                           Optional ByVal filter As Variant = Empty) ' _
-                           As SelectedElement
-    If IsEmpty(filter) Then filter = Array("AnyObject")
-    If VarType(filter) = vbString Then filter = strToAry(filter)
-    If Not checkFilterType(filter) Then Exit Function
-    Dim sel: Set sel = CATIA.ActiveDocument.Selection: sel.Clear
-    Select Case sel.SelectElement3(filter, msg, True, 2, True)
-        Case "Cancel", "Undo", "Redo"
-             Set Selectmulti = Nothing
-            Exit Function
-    End Select
-    Set Selectmulti = sel
-End Function
+
 Public Function defPrd()
     Dim res As Integer
     Dim tmp
@@ -419,7 +575,7 @@ Public Function get_workPartDoc()  'in Assembly
         Exit Function
     End If
 
-    Dim msel As Selection: Set msel = oDoc.Selection
+    Dim msel As Object: Set msel = oDoc.Selection
 
     ' 1. 极速通道 O(1)：直接从当前 UI 激活上下文提取 Part -> PartDocument（不清空选择集）
     On Error Resume Next
@@ -519,7 +675,7 @@ End Function
 '    Private m_Doc         As Document       ' 当前激活文档
 '    Private m_workPrtDoc   As PartDocument   ' 当前激活的零件文档
 '    Private m_prt         As part           ' 当前激活的Part对象
-'    Private m_Sel         As Selection      ' 选择集对象
+'    Private m_Sel         As object      ' 选择集对象
 
 Public Function existWkPrt(m_Doc, m_workPrtDoc, m_prt, m_Sel) As Boolean
     If Not CanExecute("Productdocument,PartDocument") Then
@@ -652,7 +808,7 @@ Public Function getItm(iname, colls)
 End Function
 Public Function SelectQuery(iQuery, Optional ByVal iRange = Nothing)
     Set SelectQuery = Nothing
-    Dim msel As Selection
+    Dim msel As Object
     Set msel = CATIA.ActiveDocument.Selection
     msel.Clear
     If VarType(iQuery) = vbString Then
@@ -691,7 +847,7 @@ End Function
 Public Function getSearch(ByRef ifilter As Variant, ByRef iDoc)
     Set getSearch = Nothing
     On Error Resume Next
-             Dim osel As Selection, i
+             Dim osel As Object, i
              Set osel = iDoc.Selection
               osel.Clear
     If LCase(TypeName(ifilter)) = "string" Then
@@ -851,9 +1007,9 @@ Sub explorepath(ByVal ipath)
         If fso.FileExists(ipath) Then
             thisdir = ipath
         ElseIf fso.FolderExists(ipath) Then
-          Dim Fdl, file
-            Set Fdl = fso.GetFolder(ipath)
-            For Each file In Fdl.Files
+          Dim fdl, file
+            Set fdl = fso.GetFolder(ipath)
+            For Each file In fdl.Files
                 thisdir = file.path
             Exit For
             Next
@@ -865,16 +1021,65 @@ Sub explorepath(ByVal ipath)
     End If
     Set shell = Nothing
 End Sub
-'获取用户选择路径
-Public Function selFdl()
-    selFdl = ""
-    Dim shellApp, Fdl
-    Set shellApp = CreateObject("Shell.Application")
-    Set Fdl = shellApp.BrowseForFolder(0, "选择文件夹", 16, 0)
-    If Not Fdl Is Nothing Then
-        selFdl = Fdl.Self.path
-    End If
+Private Function BrowseCallbackProc(ByVal hwnd As LongPtr, ByVal uMsg As Long, ByVal lParam As LongPtr, ByVal lpData As LongPtr) As LongPtr
+    ' 1 = BFFM_INITIALIZED, &H467 = BFFM_SETSELECTIONW (Unicode 宽字符定位，100% 支持中文路径)
+    If uMsg = 1 And mInitBrowseDir <> "" Then SendMessageW hwnd, &H467, 1, StrPtr(mInitBrowseDir)
+    BrowseCallbackProc = 0
 End Function
+
+Private Function GetFnPtr(ByVal p As LongPtr) As LongPtr
+    GetFnPtr = p
+End Function
+
+' 64位 CATIA 零报错（无 AddressOf 回调）+ 全电脑导航 + 自动定位父路径（调用系统原生对话框）
+Public Function selFdl(Optional ByVal initDir As String = "", Optional ByVal dlgTitle As String = "选择文件夹") As String
+    selFdl = ""
+    Dim fso As Object: Set fso = GetFso()
+    If initDir = "" Then
+        On Error Resume Next
+        If CATIA.Documents.count > 0 Then
+            Dim docPath As String: docPath = Trim$(CATIA.ActiveDocument.path)
+            If docPath <> "" Then initDir = ofParentPath(docPath)
+        End If
+        Err.Clear
+        On Error GoTo 0
+    End If
+    If initDir <> "" And Not fso.FolderExists(initDir) Then initDir = ""
+    Do While Len(initDir) > 3 And Right$(initDir, 1) = "\"
+        initDir = Left$(initDir, Len(initDir) - 1)
+    Loop
+
+    ' 通过 WScript.Shell 运行隐藏式 PowerShell 调用 WinForms FolderBrowserDialog（Run(..., 0, True) 完全隐藏黑框，零35010报错）
+    Dim tmpFile As String: tmpFile = fso.BuildPath(fso.GetSpecialFolder(2), "catia_fdl_" & Format$(Timer * 100, "000000") & ".txt")
+    Dim escInit As String: escInit = Replace(initDir, "'", "''")
+    Dim escTitle As String: escTitle = Replace(dlgTitle, "'", "''")
+    Dim escTmp As String: escTmp = Replace(tmpFile, "'", "''")
+
+    Dim psCmd As String
+    psCmd = "powershell -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -Command """ & _
+            "Add-Type -AssemblyName System.Windows.Forms; " & _
+            "$f = New-Object System.Windows.Forms.FolderBrowserDialog; " & _
+            "$f.Description = '" & escTitle & "'; " & _
+            "$f.ShowNewFolderButton = $true; " & _
+            "if ('" & escInit & "' -ne '') { $f.SelectedPath = '" & escInit & "' }; " & _
+            "if ($f.ShowDialog() -eq 'OK') { [System.IO.File]::WriteAllText('" & escTmp & "', $f.SelectedPath, [System.Text.Encoding]::Unicode) }"""
+
+    On Error Resume Next
+    CreateObject("WScript.Shell").Run psCmd, 0, True   ' 第二个参数 0 = 完全隐藏窗口无黑框，第三个参数 True = 等待选完
+    If fso.FileExists(tmpFile) Then
+        Dim ts As Object: Set ts = fso.OpenTextFile(tmpFile, 1, False, -1)
+        If Not ts.AtEndOfStream Then selFdl = Trim$(ts.ReadAll)
+        ts.Close
+        fso.DeleteFile tmpFile, True
+    End If
+    Err.Clear
+    On Error GoTo 0
+End Function
+
+
+
+
+
 '@@param: oPath-路径
 '获取输入路径父级
 Public Function ofParentPath(ByVal oPath$)

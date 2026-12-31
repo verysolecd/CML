@@ -263,7 +263,7 @@ End Sub
 ' 宏 1: 签出 (Check-Out)
 '============================================
 Sub CheckOut_Selection()
-    Dim sel As Selection
+    Dim sel As Object
     Set sel = CATIA.ActiveDocument.Selection
     If sel Is Nothing Or sel.count = 0 Then
         MsgBox "请先在结构树上选择要签出的零件!", vbExclamation, "签出"

@@ -31,6 +31,7 @@
 Option Explicit
 Private m_ProjectPrefix As String
 Private Const MODULE_NAME As String = "OTH_NewBH"
+Private Const mdlname As String = "OTH_NewBH"
 Public Sub NewBH()
     m_ProjectPrefix = Trim$(KCL.getuserInput("请输入项目名称"))
     If m_ProjectPrefix = "" Then Exit Sub
@@ -50,7 +51,7 @@ Public Sub NewBH()
         If InStr(1, CStr(partNumKey), "_Patterns", vbTextCompare) > 0 Then Set patternNode = createdPrd
     Next partNumKey
     If Not (refNode Is Nothing Or patternNode Is Nothing) Then
-        Dim docSel As Selection: Set docSel = CATIA.ActiveDocument.Selection
+        Dim docSel As Object: Set docSel = CATIA.ActiveDocument.Selection
         CATIA.HSOSynchronized = True
         docSel.Clear
         docSel.Add refNode

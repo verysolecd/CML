@@ -33,7 +33,7 @@ Public Sub cRMinibox()
     Dim workDoc As PartDocument
     Dim prod As Product
     Dim msg As String: msg = "请选择要创建包络尺寸的产品"
-    Dim osel As Selection: Set osel = CATIA.ActiveDocument.Selection
+    Dim osel As Object: Set osel = CATIA.ActiveDocument.Selection
     If KCL.checkDocType("PartDocument") Then
         Set prod = CATIA.ActiveDocument.Product
     ElseIf KCL.checkDocType("ProductDocument") Then
@@ -185,7 +185,7 @@ Private Function GetMaxSize_Bodies( _
     Next bdy
     ' 清理临时几何集及6个辅助平面
     On Error Resume Next
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     Dim prevHSO As Boolean: prevHSO = CATIA.HSOSynchronized
     CATIA.HSOSynchronized = True
     sel.Clear
@@ -334,7 +334,7 @@ Private Function InitPartDoc(ByVal prod As Product) As PartDocument
 End Function
 Private Function GetBodies(ByVal prod As Product) As Collection
     Set GetBodies = Nothing
-    Dim sel As Selection
+    Dim sel As Object
     Set sel = CATIA.ActiveDocument.Selection
     CATIA.HSOSynchronized = False
     sel.Clear
@@ -344,7 +344,7 @@ Private Function GetBodies(ByVal prod As Product) As Collection
     Dim rawBodies As New Collection
     Dim leafProds As New Collection
     Dim i As Long
-    Dim selElem As SelectedElement
+    Dim selElem
     Dim bdy As body
     For i = 1 To sel.Count2
         Set selElem = sel.Item2(i)
@@ -374,7 +374,7 @@ End Function
 Private Function IsProductTreeHidden( _
     ByVal leafProd As AnyObject, _
     ByVal rootProd As Product, _
-    ByVal sel As Selection) As Boolean
+    ByVal sel As Object) As Boolean
     IsProductTreeHidden = False
     If leafProd Is Nothing Then Exit Function
     Dim curr As AnyObject
@@ -479,7 +479,7 @@ End Sub
 Private Sub ChangeColor(ByVal itm As AnyObject)
     Dim doc As PartDocument
     Set doc = KCL.GetParent_Of_T(itm, "PartDocument")
-    Dim sel As Selection
+    Dim sel As Object
     Set sel = doc.Selection
     Dim vis As VisPropertySet
     Set vis = sel.VisProperties

@@ -1,7 +1,7 @@
 '{GP:1}
 '{Ep:iniThis}
 '{Caption:初始化模板}
-'{ControlTipText:将选择的产品和子产品文档按模板格式化}
+'{ControlTipText:将选择的产品和子产品文档按模板格式化（支持预选、状态栏锁定或交互点选）}
 '{BackColor:1229803}
 Option Explicit
 
@@ -13,17 +13,8 @@ Sub iniThis()
     
     Set g_allPN = KCL.InitDic(vbTextCompare)
     
-    ' 1. 单零件文档直接初始化
-    If KCL.checkDocType("PartDocument") Then
-        Call initPrtdoc(CATIA.ActiveDocument)
-        MsgBox "零件模板已经应用！", vbInformation, "提示"
-        Exit Sub
-    End If
-    
-    ' 2. 装配体文档每次重新确认目标产品（防止复用旧缓存）
-    Dim iprd As Object: Set iprd = KCL.defPrd()
+    Dim iprd As Object: Set iprd = KCL.ResolvePrd("请选择要应用零件模板的产品或零件")
     If iprd Is Nothing Then Exit Sub
-    Set PDM.CurrentProduct = iprd
     
     On Error Resume Next
     Err.Clear
@@ -36,12 +27,6 @@ Sub iniThis()
         MsgBox "至少一个参数创建错误，请检查 License 或只读权限！" & vbCrLf & Err.Description, vbExclamation, "提示"
     End If
     On Error GoTo 0
-End Sub
-
-Private Sub initPrtdoc(ByVal doc As Object)
-    If PDM Is Nothing Then Set PDM = New Cls_PDM
-    Dim iprd As Object: Set iprd = doc.Product
-    Call PDM.initPrd(iprd)
 End Sub
 
 Private Sub recurInitPrd(ByVal oprd As Object)

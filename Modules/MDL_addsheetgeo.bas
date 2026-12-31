@@ -8,7 +8,7 @@ Option Explicit
 Private m_Doc        As Document       ' 当前激活文档
 Private m_workPrtDoc As PartDocument   ' 当前激活的零件文档
 Private m_prt        As part           ' 当前激活的Part对象
-Private m_Sel        As Selection      ' 选择集对象
+Private m_Sel        As Object      ' 选择集对象
 
 Private Const m_PWC_PATH As String = "D:\catia\ENV\CAA\B30\Templates\catas\PWCs.CATPart"
 Private Const m_PWC_NAME As String = "GEO_sheet"

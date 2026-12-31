@@ -1,7 +1,7 @@
 '{GP:1}
 '{Ep:nosamebdy}
 '{Caption:计重实体去重}
-'{ControlTipText:将零件计算重量的实体清单中重复的实体删除}
+'{ControlTipText:将零件计算重量的实体清单中重复的实体删除（支持预选、状态栏锁定或交互点选）}
 '{BackColor:1229803}
 
 Option Explicit
@@ -12,28 +12,16 @@ Public Sub nosamebdy()
     If Not KCL.CanExecute("ProductDocument,PartDocument") Then Exit Sub
     If PDM Is Nothing Then Set PDM = New Cls_PDM
 
-    If KCL.checkDocType("PartDocument") Then
-        Dim oprt As Object: Set oprt = CATIA.ActiveDocument.part
-        On Error GoTo ErrHandler
-        PDM.nosamebdy_bdylst oprt
-        MsgBox "已删除重复实体。", vbInformation, "完成"
-        Exit Sub
-    End If
+    Dim iprd As Object: Set iprd = KCL.ResolvePrd("请选择要进行计重实体去重的产品或零件")
+    If iprd Is Nothing Then Exit Sub
 
     Set g_allPN = KCL.InitDic(vbTextCompare)
     g_allPN.RemoveAll
 
-    If PDM.CurrentProduct Is Nothing Then Set PDM.CurrentProduct = KCL.defPrd
-    Dim iprd As Object: Set iprd = PDM.CurrentProduct
-    If Not iprd Is Nothing Then
-        On Error GoTo ErrHandler
-        Call nosamebdy_prds(iprd)
-        g_allPN.RemoveAll
-        MsgBox "已删除重复实体。", vbInformation, "完成"
-    Else
-        MsgBox "没有产品或零件，将退出。", vbInformation, "提示"
-    End If
+    On Error GoTo ErrHandler
+    Call nosamebdy_prds(iprd)
     g_allPN.RemoveAll
+    MsgBox "已删除重复实体。", vbInformation, "完成"
     Exit Sub
 
 ErrHandler:

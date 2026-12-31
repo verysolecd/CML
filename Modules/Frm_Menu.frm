@@ -1,13 +1,14 @@
+
 Option Explicit
 '==========================================================================
 ' Frm_Menu.frm  -- Apple 极简风双模工具箱（极窄折叠手风琴 + 流式卡片全览）
 '--------------------------------------------------------------------------
 ' 说明：
-'   1. 基于你提供的版本扩展：保留“单击选择被操作产品”等全部细节，
-'      在顶部第 2 行增加 [快捷] CheckBox 开关（默认记忆偏好）。
-'   2. 勾选 [快捷] 后：搜索框输入关键词列出编号（1. 2. ...），
-'      继续输入数字后经过防抖延迟（DEBOUNCE_MS，支持 1~9 或多位数如 12）
-'      自动启动对应序号的命令并清空复位搜索框，与 CATIA 快捷键零冲突。
+'   1. 配色常量直接采用标准网页十六进制字符串（"#RRGGBB"），复用 KCL.ParseHex 自动转换。
+'   2. 展开分组采用“实心浅天蓝标题色块 + 整组统一淡蓝实线外框”卡片包裹设计；
+'      收起分组保持清爽无边框折叠条。
+'   3. 顶部第 2 行集成 [折叠/全览] 与 [快捷] CheckBox 开关（数字防抖直达）。
+'   4. 顶部第 3 行状态栏支持左键选件 / 右键清空（无参调用 KCL.SetTargetPrd/FreeTargetPrd）。
 '==========================================================================
 
 ' --- Win32 高精度计时与短防抖安全等待 ---
@@ -23,14 +24,34 @@ Option Explicit
 Private Const DEFAULT_EXPANDED_GROUP As String = "MDL"
 Private Const DEBOUNCE_MS As Long = 450            ' 输入数字后的防抖等待时长（毫秒，支持连输两位数如 12）
 
+' --- 【Apple 极简风配色常量区】（直接使用标准 #RRGGBB 十六进制色值，由 KCL.ParseHex 自动解析） ---
+Private Const CLR_BG_MAIN As String = "#F5F6F8"          ' 浅冷灰窗体基底
+Private Const CLR_BTN_BG As String = "#FFFFFF"           ' 纯白卡片按钮（默认背景色）
+Private Const CLR_GRP_BG_EXPANDED As String = "#60A5FA"  ' 柔和天蓝（分组行展开/全览标题色块）
+Private Const CLR_GRP_BG_COLLAPSED As String = "#E6E9ED" ' 柔和浅石板灰（分组行折叠收起背景色）
+Private Const CLR_CARD_BORDER As String = "#000000"      ' 柔和淡蓝（展开分组整体卡片实线外框）
+Private Const CLR_CARD_BG As String = "#F8FAFC"          ' 极浅冰白（展开分组卡片内部底色）
+Private Const CLR_TEXT_PRIMARY As String = "#1D1D1F"     ' 深炭黑主文字
+Private Const CLR_TEXT_MUTED As String = "#6B7280"       ' 石板灰次级文字
+Private Const CLR_TEXT_PLACEHOLDER As String = "#9E9E9E" ' 搜索占位水印灰
+Private Const CLR_ACCENT_BLUE As String = "#007AFF"      ' Apple 系统蓝
+Private Const CLR_LINE_GRAY As String = "#DDDDE1"        ' 极细分割线
+Private Const CLR_STATUS_WARN As String = "#FFE0D9"      ' 柔和浅珊瑚红（待选提醒）
+Private Const CLR_STATUS_OK As String = "#D6F5DB"        ' 柔和浅薄荷绿（已选就绪）
+
+Private Const CLR_AUTHOR_FG As String = "#1E3A8A"        ' 深炭黑加粗文字
+Private Const CLR_AUTHOR_BORDER As String = "#F59E0B"    ' 琥珀金细边框
+
 ' --- 【统一尺寸与间距常量区】 ---
 Private Const SEARCH_PLACEHOLDER As String = "输入以筛选命令"
 Private Const QUICK_PLACEHOLDER As String = "搜索+数字后直接执行"
-Private Const TOP_BAR_H As Single = 56
+
 Private Const BTN_H As Single = 20                 ' 按钮高度
+Private Const TOP_BAR_H As Single = 3 * BTN_H
 Private Const HDR_H As Single = 15                 ' 分组标题高度
-Private Const AUTHOR_H As Single = 14
+Private Const AUTHOR_H As Single = 15
 Private Const MARGIN_X As Single = 2
+Private Const CARD_PAD_X As Single = 2             ' 展开卡片外框内部左右留白
 Private Const GAP_X As Single = 3
 Private Const GAP_Y As Single = 2
 Private Const SCROLLBAR_W As Single = 12
@@ -39,18 +60,7 @@ Private Const MAX_FRAME_H As Single = 540
 Private Const MIN_COLS As Long = 1
 Private Const MAX_COLS As Long = 3
 
-' --- 【Apple 极简风配色常量区】（VBA 颜色值为 BGR 十进制或 RGB(r,g,b) 转换值） ---
-Private Const CLR_BG_MAIN As Long = 16250613          ' #F5F6F8 浅冷灰窗体基底
-Private Const CLR_BTN_BG As Long = 16777215           ' #FFFFFF 纯白卡片按钮（默认背景色）
-Private Const CLR_GRP_BG_EXPANDED As Long = &HFAA560    ' #DEE9FC 柔和浅天蓝（分组行展开/全览背景色）
-Private Const CLR_GRP_BG_COLLAPSED As Long = 16250613 ' #E6E9ED 柔和浅石板灰（分组行折叠收起背景色）
-Private Const CLR_TEXT_PRIMARY As Long = 2039325      ' #1D1D1F 深炭黑主文字
-Private Const CLR_TEXT_MUTED As Long = 8418923        ' #6B7280 石板灰次级文字
-Private Const CLR_TEXT_PLACEHOLDER As Long = 10395294 ' #9E9E9E 搜索占位水印灰
-Private Const CLR_ACCENT_BLUE As Long = 16742912      ' #007AFF Apple 系统蓝
-Private Const CLR_LINE_GRAY As Long = 14802397        ' #DDDDE1 极细分割线
-Private Const CLR_STATUS_WARN As Long = 14277119      ' #FFE0D9 柔和浅珊瑚红（待选提醒）
-Private Const CLR_STATUS_OK As Long = 14415316        ' #D6F5DB 柔和浅薄荷绿（已选就绪）
+
 
 Private Const itl As String = "公众号:键盘造车手"
 Private Const mdlname As String = "Frm_Menu"
@@ -62,7 +72,7 @@ Private Const FONT_SIZE_STATUS As Single = 8       ' 顶部选件状态条字号
 Private Const FONT_SIZE_GROUP As Single = 11       ' 分组标题名称字号（同步留意下方 HDR_H 行高）
 Private Const FONT_SIZE_BTN As Single = 8.5        ' 宏命令按钮字号
 Private Const FONT_SIZE_EMPTY As Single = 8.5      ' 无匹配提示字号
-Private Const FONT_SIZE_AUTHOR As Single = 8       ' 底部公众号署名及签名字号
+Private Const FONT_SIZE_AUTHOR As Single = 12       ' 底部公众号署名及签名字号
 
 ' --- 模块级数据状态 ---
 Private mInfoLst As Object                 ' Dictionary(GroupKey -> ArrayList of Dict)
@@ -107,7 +117,7 @@ Public Sub Set_FormInfo(ByVal InfoLst As Object, _
     Set prdObserver = PDM
 
     Me.Caption = formTitle
-    Me.BackColor = CLR_BG_MAIN
+    Me.BackColor = KCL.ParseHex(CLR_BG_MAIN)
 
     ' 默认启动极窄手风琴折叠模式 + 读取[快捷]复选框记忆偏好
     mIsAccordionMode = True
@@ -148,13 +158,19 @@ End Sub
 ' 构建顶部搜索/双模切换栏、快捷复选框、状态栏、主容器与底部署名
 '==========================================================================
 Private Sub BuildFixedChrome()
+    Dim clrBgMain As Long: clrBgMain = KCL.ParseHex(CLR_BG_MAIN)
+    Dim clrBtnBg As Long: clrBtnBg = KCL.ParseHex(CLR_BTN_BG)
+    Dim clrLineGray As Long: clrLineGray = KCL.ParseHex(CLR_LINE_GRAY)
+    Dim clrAccentBlue As Long: clrAccentBlue = KCL.ParseHex(CLR_ACCENT_BLUE)
+    Dim clrTextPrimary As Long: clrTextPrimary = KCL.ParseHex(CLR_TEXT_PRIMARY)
+
     Set mTopBar = Me.Controls.Add("Forms.Frame.1", "fraTopBar", True)
     With mTopBar
         .Left = 0
         .Top = 0
         .Height = TOP_BAR_H
         .BorderStyle = fmBorderStyleNone
-        .BackColor = CLR_BG_MAIN
+        .BackColor = clrBgMain
     End With
 
     ' 第 1 行：全宽搜索框（带灰色水印占位提示）
@@ -163,9 +179,9 @@ Private Sub BuildFixedChrome()
         .Left = MARGIN_X
         .Top = 3
         .Height = 18
-        .BackColor = CLR_BTN_BG
+        .BackColor = clrBtnBg
         .BorderStyle = fmBorderStyleSingle
-        .BorderColor = CLR_LINE_GRAY
+        .BorderColor = clrLineGray
         .Font.Size = FONT_SIZE_SEARCH
         .ControlTipText = "输入关键字定位模块（回车运行首个匹配，Esc清空）"
     End With
@@ -178,8 +194,8 @@ Private Sub BuildFixedChrome()
         .Width = 36
         .Caption = "折叠"
         .GroupName = "grpViewMode"
-        .BackColor = CLR_BG_MAIN
-        .ForeColor = CLR_ACCENT_BLUE
+        .BackColor = clrBgMain
+        .ForeColor = clrAccentBlue
         .Font.Size = FONT_SIZE_MODE
         .Font.Bold = True
         .Value = True
@@ -193,8 +209,8 @@ Private Sub BuildFixedChrome()
         .Width = 36
         .Caption = "全览"
         .GroupName = "grpViewMode"
-        .BackColor = CLR_BG_MAIN
-        .ForeColor = CLR_TEXT_PRIMARY
+        .BackColor = clrBgMain
+        .ForeColor = clrTextPrimary
         .Font.Size = FONT_SIZE_MODE
         .Value = False
         .ControlTipText = "多列流式卡片全览模式（一屏尽览全部命令）"
@@ -206,7 +222,7 @@ Private Sub BuildFixedChrome()
         .Height = 15
         .Width = 38
         .Caption = "快捷"
-        .BackColor = CLR_BG_MAIN
+        .BackColor = clrBgMain
         .Font.Size = FONT_SIZE_MODE
         .Value = mIsQuickRunMode
         .ControlTipText = "勾选启用数字防抖直达：搜索结果自动编号，继续输入数字（如 stp 3 或 23）停顿 " & DEBOUNCE_MS & "ms 自动运行"
@@ -222,7 +238,7 @@ Private Sub BuildFixedChrome()
         .Font.Size = FONT_SIZE_STATUS
         .TextAlign = fmTextAlignCenter
         .BorderStyle = fmBorderStyleSingle
-        .BorderColor = CLR_LINE_GRAY
+        .BorderColor = clrLineGray
         .WordWrap = False
         .AutoSize = False
         .ControlTipText = "左键点击：选择/切换目标产品 | 右键点击：清空当前产品选择"
@@ -235,7 +251,7 @@ Private Sub BuildFixedChrome()
         .Top = TOP_BAR_H - 1
         .Height = 1
         .Caption = ""
-        .BackColor = CLR_LINE_GRAY
+        .BackColor = clrLineGray
     End With
 
     ' 中部主内容容器
@@ -244,23 +260,29 @@ Private Sub BuildFixedChrome()
         .Left = 0
         .Top = TOP_BAR_H
         .BorderStyle = fmBorderStyleNone
-        .BackColor = CLR_BG_MAIN
+        .BackColor = clrBgMain
     End With
 
-    ' 底部品牌署名标签
-    Set lblAuthor = Me.Controls.Add("Forms.Label.1", "lblAuthor", True)
+      ' 底部品牌署名徽章栏
+      Set lblAuthor = Me.Controls.Add("Forms.Label.1", "lblAuthor", True)
     With lblAuthor
         .Caption = itl
         .Height = AUTHOR_H
+        .Font.Name = "Microsoft YaHei UI"
         .Font.Size = FONT_SIZE_AUTHOR
-        .Font.Underline = True
-        .ForeColor = CLR_ACCENT_BLUE
-        .BackStyle = fmBackStyleTransparent
-        .BorderStyle = fmBorderStyleNone
+        .Font.Bold = True
+        .Font.Underline = False
+        .BackStyle = fmBackStyleOpaque
+       ' .BackColor = KCL.ParseHex(CLR_AUTHOR_BG)
+        .ForeColor = KCL.ParseHex(CLR_AUTHOR_FG)
+        '.BorderStyle = fmBorderStyleSingle
+        '.BorderColor = KCL.ParseHex(CLR_AUTHOR_BORDER)
         .TextAlign = fmTextAlignCenter
         .WordWrap = False
         .AutoSize = False
+        .ControlTipText = "点击关注公众号获取更多 CATIA 自动化工具"
     End With
+
 
     ' 绑定顶部搜索框与 Option 单选事件代理
     Set mTopBarHandler = New Cls_TopBarHandler
@@ -291,7 +313,7 @@ Private Sub ShowSearchPlaceholder()
     If mTxtSearch Is Nothing Or mTopBarHandler Is Nothing Then Exit Sub
     mSuppressSearchEvent = True
     mTopBarHandler.IsPlaceholderActive = True
-    mTxtSearch.ForeColor = CLR_TEXT_PLACEHOLDER
+    mTxtSearch.ForeColor = KCL.ParseHex(CLR_TEXT_PLACEHOLDER)
     mTxtSearch.text = GetActivePlaceholder()
     mSuppressSearchEvent = False
 End Sub
@@ -302,7 +324,7 @@ Public Sub HandleSearchEnter()
         mSuppressSearchEvent = True
         mTopBarHandler.IsPlaceholderActive = False
         mTxtSearch.text = ""
-        mTxtSearch.ForeColor = CLR_TEXT_PRIMARY
+        mTxtSearch.ForeColor = KCL.ParseHex(CLR_TEXT_PRIMARY)
         mSuppressSearchEvent = False
     End If
 End Sub
@@ -355,7 +377,7 @@ End Sub
 
 Private Sub UpdateQuickCheckStyle()
     If mChkQuick Is Nothing Then Exit Sub
-    mChkQuick.ForeColor = IIf(mIsQuickRunMode, CLR_ACCENT_BLUE, CLR_TEXT_PRIMARY)
+    mChkQuick.ForeColor = KCL.ParseHex(IIf(mIsQuickRunMode, CLR_ACCENT_BLUE, CLR_TEXT_PRIMARY))
     mChkQuick.Font.Bold = mIsQuickRunMode
 End Sub
 
@@ -568,10 +590,13 @@ End Sub
 
 Private Sub UpdateOptionStyles()
     If mOptAcc Is Nothing Then Exit Sub
-    mOptAcc.ForeColor = IIf(mIsAccordionMode, CLR_ACCENT_BLUE, CLR_TEXT_PRIMARY)
+    Dim clrAccent As Long: clrAccent = KCL.ParseHex(CLR_ACCENT_BLUE)
+    Dim clrPrimary As Long: clrPrimary = KCL.ParseHex(CLR_TEXT_PRIMARY)
+
+    mOptAcc.ForeColor = IIf(mIsAccordionMode, clrAccent, clrPrimary)
     mOptAcc.Font.Bold = mIsAccordionMode
 
-    mOptFlow.ForeColor = IIf(Not mIsAccordionMode, CLR_ACCENT_BLUE, CLR_TEXT_PRIMARY)
+    mOptFlow.ForeColor = IIf(Not mIsAccordionMode, clrAccent, clrPrimary)
     mOptFlow.Font.Bold = (Not mIsAccordionMode)
 End Sub
 
@@ -637,7 +662,7 @@ End Function
 
 
 '==========================================================================
-' 核心双模流式渲染引擎（折叠手风琴 / 多列卡片全览）
+' 核心双模流式渲染引擎（折叠手风琴 / 多列卡片全览 + 整组统一淡蓝卡片框）
 '==========================================================================
 Private Sub RenderMacroUI(ByVal keyword As String)
     Set mBtnHandlers = New Collection
@@ -688,9 +713,9 @@ Private Sub RenderMacroUI(ByVal keyword As String)
 
     Dim contentW As Single
     If mIsAccordionMode Then
-        contentW = MARGIN_X * 2 + unifiedBtnW + sbWidth
+        contentW = MARGIN_X * 2 + CARD_PAD_X * 2 + unifiedBtnW + sbWidth
     Else
-        contentW = MARGIN_X * 2 + activeCols * unifiedBtnW + (activeCols - 1) * GAP_X + sbWidth
+        contentW = MARGIN_X * 2 + CARD_PAD_X * 2 + activeCols * unifiedBtnW + (activeCols - 1) * GAP_X + sbWidth
     End If
     If contentW < minTopW Then contentW = minTopW
 
@@ -698,8 +723,17 @@ Private Sub RenderMacroUI(ByVal keyword As String)
 
     Dim innerW As Single
     innerW = mFraMain.InsideWidth - sbWidth
+    Dim cardLeft As Single
+    cardLeft = MARGIN_X
+    Dim cardWidth As Single
+    cardWidth = innerW - MARGIN_X * 2
+    Dim btnStartX As Single
+    btnStartX = cardLeft + CARD_PAD_X
     Dim actualBtnW As Single
-    actualBtnW = (innerW - MARGIN_X * 2 - (activeCols - 1) * GAP_X) / activeCols
+    actualBtnW = (cardWidth - CARD_PAD_X * 2 - (activeCols - 1) * GAP_X) / activeCols
+
+    Dim clrBtnBg As Long: clrBtnBg = KCL.ParseHex(CLR_BTN_BG)
+    Dim clrTextPrimary As Long: clrTextPrimary = KCL.ParseHex(CLR_TEXT_PRIMARY)
 
     Dim curY As Single
     curY = 2
@@ -720,6 +754,10 @@ Private Sub RenderMacroUI(ByVal keyword As String)
             isExpanded = (StrComp(gStr, mExpandedGroup, vbTextCompare) = 0)
         End If
 
+        ' 记录当前分组卡片起始 Y 坐标
+        Dim cardStartY As Single
+        cardStartY = curY + 1
+
         ctrlIdx = ctrlIdx + 1
         If mIsAccordionMode Then
             RenderCenteredAccordionHeader gStr, isExpanded, curY, innerW, ctrlIdx
@@ -728,6 +766,7 @@ Private Sub RenderMacroUI(ByVal keyword As String)
         End If
 
         If isExpanded Then
+            curY = curY + 1
             Dim colIdx As Long
             colIdx = 0
 
@@ -746,8 +785,8 @@ Private Sub RenderMacroUI(ByVal keyword As String)
 
                                 ' 1. 先应用默认卡片样式
                                 With cmdBtn
-                                    .BackColor = CLR_BTN_BG
-                                    .ForeColor = CLR_TEXT_PRIMARY
+                                    .BackColor = clrBtnBg
+                                    .ForeColor = clrTextPrimary
                                     .Font.Size = FONT_SIZE_BTN
                                 End With
 
@@ -765,7 +804,7 @@ Private Sub RenderMacroUI(ByVal keyword As String)
                                 End If
 
                                 With cmdBtn
-                                    .Left = MARGIN_X + colIdx * (actualBtnW + GAP_X)
+                                    .Left = btnStartX + colIdx * (actualBtnW + GAP_X)
                                     .Top = curY
                                     .Width = actualBtnW
                                     .Height = BTN_H
@@ -794,7 +833,14 @@ Private Sub RenderMacroUI(ByVal keyword As String)
             If colIdx > 0 Then
                 curY = curY + BTN_H + GAP_Y
             End If
-            curY = curY + 2
+
+            ' 展开分组：渲染整组统一淡蓝实线外框卡片（置于底层包裹标题色块与所有按钮）
+            Dim cardEndY As Single
+            cardEndY = curY + 1
+            ctrlIdx = ctrlIdx + 1
+            RenderExpandedGroupCardBox cardLeft, cardStartY, cardWidth, (cardEndY - cardStartY), ctrlIdx
+
+            curY = cardEndY + 3
         End If
     Next grpName
 
@@ -893,8 +939,8 @@ Private Sub RenderEmptyResult(ByVal kwTrim As String)
         .Width = innerW - MARGIN_X * 2
         .Height = 18
         .TextAlign = fmTextAlignCenter
-        .BackColor = CLR_BG_MAIN
-        .ForeColor = CLR_TEXT_MUTED
+        .BackColor = KCL.ParseHex(CLR_BG_MAIN)
+        .ForeColor = KCL.ParseHex(CLR_TEXT_MUTED)
         .Font.Size = FONT_SIZE_EMPTY
     End With
 
@@ -957,7 +1003,7 @@ End Sub
 
 
 '==========================================================================
-' 分组标题行渲染（带自定义可调行背景色）
+' 分组标题行与整组统一淡蓝卡片框渲染（标题色块 + 整组统一淡蓝实线外框）
 '==========================================================================
 Private Sub RenderCenteredAccordionHeader(ByVal grpName As String, ByVal isExpanded As Boolean, ByRef curY As Single, ByVal innerW As Single, ByVal idx As Long)
     Dim dispText As String
@@ -970,25 +1016,34 @@ Private Sub RenderCenteredAccordionHeader(ByVal grpName As String, ByVal isExpan
     Dim accentColor As Long
     Dim rowBgColor As Long
     If isExpanded Then
-        accentColor = CLR_ACCENT_BLUE
-        rowBgColor = CLR_GRP_BG_EXPANDED
+        accentColor = KCL.ParseHex(CLR_ACCENT_BLUE)
+        rowBgColor = KCL.ParseHex(CLR_GRP_BG_EXPANDED)
     Else
-        accentColor = CLR_TEXT_MUTED
-        rowBgColor = CLR_GRP_BG_COLLAPSED
+        accentColor = KCL.ParseHex(CLR_TEXT_MUTED)
+        rowBgColor = KCL.ParseHex(CLR_GRP_BG_COLLAPSED)
     End If
 
     Dim lblHdr As MSForms.Label
     Set lblHdr = mFraMain.Controls.Add("Forms.Label.1", "lblAccHdr_" & idx, True)
     With lblHdr
         .Caption = dispText
-        .Left = MARGIN_X
-        .Top = curY + 1
-        .Width = innerW - MARGIN_X * 2
+        If isExpanded Then
+            ' 展开态：色块内嵌于整组淡蓝卡片外框顶部，与卡片内边距严丝合缝
+            .Left = MARGIN_X + 1
+            .Top = curY + 2
+            .Width = innerW - MARGIN_X * 2 - 2
+        Else
+            ' 收起态：无边框折叠条
+            .Left = MARGIN_X
+            .Top = curY + 1
+            .Width = innerW - MARGIN_X * 2
+        End If
         .Height = HDR_H
         .TextAlign = fmTextAlignCenter
         .BackStyle = fmBackStyleOpaque
         .BackColor = rowBgColor
         .ForeColor = accentColor
+        .BorderStyle = fmBorderStyleNone
         .Font.Size = FONT_SIZE_GROUP
         .Font.Bold = isExpanded
         .ControlTipText = "点击" & IIf(isExpanded, "收起", "展开") & " [" & grpName & "]"
@@ -1010,19 +1065,43 @@ Private Sub RenderCenteredFlowHeader(ByVal grpName As String, ByRef curY As Sing
     Set lblGrp = mFraMain.Controls.Add("Forms.Label.1", "lblFlowHdr_" & idx, True)
     With lblGrp
         .Caption = "- " & grpName & " -"
-        .Left = MARGIN_X
-        .Top = curY + 1
-        .Width = innerW - MARGIN_X * 2
+        .Left = MARGIN_X + 1
+        .Top = curY + 2
+        .Width = innerW - MARGIN_X * 2 - 2
         .Height = HDR_H
         .TextAlign = fmTextAlignCenter
         .BackStyle = fmBackStyleOpaque
-        .BackColor = CLR_GRP_BG_EXPANDED
-        .ForeColor = CLR_ACCENT_BLUE
+        .BackColor = KCL.ParseHex(CLR_GRP_BG_EXPANDED)
+        .ForeColor = KCL.ParseHex(CLR_ACCENT_BLUE)
+        .BorderStyle = fmBorderStyleNone
         .Font.Bold = True
         .Font.Size = FONT_SIZE_GROUP
     End With
 
     curY = curY + HDR_H + 2
+End Sub
+
+
+Private Sub RenderExpandedGroupCardBox(ByVal cardX As Single, _
+                                       ByVal cardY As Single, _
+                                       ByVal cardW As Single, _
+                                       ByVal cardH As Single, _
+                                       ByVal idx As Long)
+    If cardH <= 0 Or cardW <= 0 Then Exit Sub
+    Dim lblBox As MSForms.Label
+    Set lblBox = mFraMain.Controls.Add("Forms.Label.1", "lblGrpCardBox_" & idx, True)
+    With lblBox
+        .Caption = ""
+        .Left = cardX
+        .Top = cardY
+        .Width = cardW
+        .Height = cardH
+        .BackStyle = fmBackStyleOpaque
+        .BackColor = KCL.ParseHex(CLR_CARD_BG)
+        .BorderStyle = fmBorderStyleSingle
+        .BorderColor = KCL.ParseHex(CLR_CARD_BORDER)
+        .ZOrder 1
+    End With
 End Sub
 
 
@@ -1046,6 +1125,7 @@ Private Function EstimateTotalContentHeight(ByVal groups As Collection, _
 
         y = y + HDR_H + 2
         If isExp Then
+            y = y + 1
             Dim cnt As Long: cnt = 0
             Dim grpKey As Variant, btnInfos As Object, info As Variant
             For Each grpKey In mInfoLst.keys
@@ -1060,7 +1140,7 @@ Private Function EstimateTotalContentHeight(ByVal groups As Collection, _
             Next grpKey
             Dim rows As Long
             rows = (cnt + cols - 1) \ cols
-            y = y + rows * (BTN_H + GAP_Y) + 2
+            y = y + rows * (BTN_H + GAP_Y) + 4
         End If
     Next grpName
     EstimateTotalContentHeight = y
@@ -1148,22 +1228,22 @@ End Sub
 
 Private Sub UpdateProductInfo()
     If lblProductInfo Is Nothing Then Exit Sub
-    Dim msg As String, bgCol As Long, fgCol As Long
-    bgCol = CLR_STATUS_WARN
-    fgCol = CLR_TEXT_PRIMARY
+    Dim msg As String, bgHex As String, fgCol As Long
+    bgHex = CLR_STATUS_WARN
+    fgCol = KCL.ParseHex(CLR_TEXT_PRIMARY)
     msg = "单击选择被操作产品"
 
     If Not prdObserver Is Nothing Then
         If Not prdObserver.CurrentProduct Is Nothing Then
             On Error Resume Next
             msg = prdObserver.CurrentProduct.partNumber & " 待修改"
-            bgCol = CLR_STATUS_OK
+            bgHex = CLR_STATUS_OK
             On Error GoTo 0
         End If
     End If
 
     lblProductInfo.Caption = msg
-    lblProductInfo.BackColor = bgCol
+    lblProductInfo.BackColor = KCL.ParseHex(bgHex)
     lblProductInfo.ForeColor = fgCol
 End Sub
 
@@ -1185,6 +1265,8 @@ Private Sub lblProductInfo_MouseUp(ByVal Button As Integer, ByVal Shift As Integ
 ErrHandler:
     CATIA.StatusBar = "操作产品状态更新异常：" & Err.Description
 End Sub
+
+
 
 Private Sub UserForm_Click()
     toMP

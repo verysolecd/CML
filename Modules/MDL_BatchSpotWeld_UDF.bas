@@ -16,7 +16,7 @@ Private mWD          As Cls_DynaWD
 Private m_Doc        As Document
 Private m_workPrtDoc As PartDocument
 Private m_prt        As part
-Private m_Sel        As Selection
+Private m_Sel        As Object
 Private m_HSF        As Object
 Private m_spa        As Object
 Private Const mdlname As String = "MDL_BatchSpotWeld_UDF"

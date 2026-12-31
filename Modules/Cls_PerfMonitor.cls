@@ -10,6 +10,7 @@ Private m_StageOrder As Object
 Private m_StageTime As Object
 Private m_StageIndent As Object
 
+Private Const mdlname As String = "Cls_PerfMonitor"
 Private Sub Class_Initialize()
     Set m_StageOrder = KCL.Initlst()
     Set m_StageTime = KCL.InitDic(vbTextCompare)

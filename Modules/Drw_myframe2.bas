@@ -39,7 +39,7 @@
 'titleblock_Line_
 'titleblock_revision_Line_
 
-Public ActiveDoc, Fact, Selection
+Public activeDoc, Fact, Selection
 Private sheets, Sheet, targetsheet, Views, View, Texts, text
 Private Name, m_MacroID, m_DisplayFormat As String
 Private m_RevRowHeight, m_checkRowHeight, m_RulerLength As Double
@@ -688,7 +688,7 @@ End Sub
 Function GetContext()
   Select Case TypeName(Sheet)
     Case "DrawingSheet"
-        Select Case TypeName(ActiveDoc)
+        Select Case TypeName(activeDoc)
           Case "DrawingDocument": GetContext = "DRW"
           Case "ProductDocument": GetContext = "SCH"
           Case Else: GetContext = "Unexpected"
@@ -706,7 +706,7 @@ Dim oSheet, GeomElems, msg, Title
   On Error GoTo 0
   If oSheet Is Nothing Then Exit Function
   Set sheets = oSheet.Parent
-  Set ActiveDoc = sheets.Parent
+  Set activeDoc = sheets.Parent
   Set targetsheet = sheets.ActiveSheet
   Set Sheet = targetsheet
   Set Views = Sheet.Views

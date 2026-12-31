@@ -303,7 +303,7 @@ End Function
 ' --- 辅助函数 ---
 Private Function GetTargetNode(ByVal promptMsg As String) As Object
     Set GetTargetNode = Nothing
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     If sel.count > 0 Then
         On Error Resume Next
         Set GetTargetNode = sel.item(1).LeafProduct

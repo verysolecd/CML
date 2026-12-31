@@ -1,5 +1,6 @@
 Option Explicit
 
+Private Const mdlname As String = "Test"
 Sub ETST()
 
 Dim oprt

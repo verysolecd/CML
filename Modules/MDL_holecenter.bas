@@ -10,7 +10,7 @@ Option Explicit
 Private m_Doc         As Document       ' 当前激活文档
 Private m_workPrtDoc   As PartDocument   ' 当前激活的零件文档
 Private m_prt         As part           ' 当前激活的Part对象
-Private m_Sel         As Selection      ' 选择集对象
+Private m_Sel         As Object      ' 选择集对象
 Private Const mdlname As String = "MDL_holecenter"
 Sub Faceholecenter()
  If Not KCL.existWkPrt(m_Doc, m_workPrtDoc, m_prt, m_Sel) Then Exit Sub

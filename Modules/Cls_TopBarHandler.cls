@@ -11,6 +11,7 @@ Public OnViewModeSelect As Object
 Public OnSearchFocus As Object
 Public IsPlaceholderActive As Boolean
 
+Private Const mdlname As String = "Cls_TopBarHandler"
 Private Sub txtSearch_Enter()
     On Error Resume Next
     If Not OnSearchFocus Is Nothing Then

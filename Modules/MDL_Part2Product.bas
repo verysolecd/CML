@@ -53,9 +53,9 @@ End Sub
 Private Sub ToProduct(ByVal TopDoc As ProductDocument, _
                       ByVal LeafItems As Collection, _
                       ByVal PasteType As String)
-    Dim TopSel As Selection
+    Dim TopSel As Object
     Set TopSel = TopDoc.Selection
-    Dim BaseSel As Selection
+    Dim BaseSel As Object
     Set BaseSel = KCL.GetParent_Of_T(LeafItems(1), "PartDocument").Selection
     Dim prods As Products
     Set prods = TopDoc.Product.Products
@@ -112,7 +112,7 @@ Cleanup:
     End If
 End Sub
 
-Private Sub Preparing_Copy(ByVal sel As Selection, ByVal itm As AnyObject)
+Private Sub Preparing_Copy(ByVal sel As Object, ByVal itm As AnyObject)
     sel.Clear
     If TypeName(itm) = "Body" Then
         sel.Add itm
@@ -160,7 +160,7 @@ End Function
 
 Private Function Get_LeafItemLst(ByVal pt As part) As Collection
     Set Get_LeafItemLst = Nothing
-    Dim sel As Selection: Set sel = pt.Parent.Selection
+    Dim sel As Object: Set sel = pt.Parent.Selection
     Dim TmpLst As Collection: Set TmpLst = New Collection
     Dim i As Long
     Dim filter As String
@@ -210,7 +210,7 @@ Private Function Is_LeafHybridBody(ByVal Hbdy As AnyObject, _
     Is_LeafHybridBody = False
     If Not dic.Exists(Hbdy) Then Exit Function
     CATIA.HSOSynchronized = False
-    Dim sel As Selection
+    Dim sel As Object
     Set sel = KCL.GetParent_Of_T(Hbdy, "PartDocument").Selection
     Dim cnt As Long
     With sel

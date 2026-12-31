@@ -21,7 +21,7 @@ Sub rmCrv()
     If IsNothing(oprt) Then: MsgBox "No activated Part": Exit Sub
     
     Dim osel:  Set osel = oDoc.Selection
-    Dim hsf:   Set hsf = oDoc.part.HybridShapeFactory
+    Dim hsf:   Set hsf = oprt.HybridShapeFactory
     CATIA.RefreshDisplay = False
     CATIA.HSOSynchronized = False
     ' ══ Step 1: Search 获取所有 Sweep，提取引用曲线 ══

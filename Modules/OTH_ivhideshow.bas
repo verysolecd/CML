@@ -34,7 +34,7 @@ Public Sub setHideshow()
     mWD.ShowToolbar mdlname
 End Sub
 Private Sub ExecuteSearchShow(ByVal sQuery As String, ByVal bIsVisible As Boolean, Optional ByVal targetObj As Object = Nothing)
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     Dim toShow As Long: toShow = IIf(bIsVisible, 0, 1)
     KCL.CatiaFreeze True
     CATIA.HSOSynchronized = True
@@ -92,7 +92,7 @@ Public Sub Asmshow_selChild_click()
     KCL.CatiaFreeze True
     CATIA.HSOSynchronized = True
     On Error GoTo Cleanup
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     ShowWithParents sel, vSaved
     sel.Clear
     Dim i As Long
@@ -112,7 +112,7 @@ Public Sub Asmshow_onlySelChild_click()
     KCL.CatiaFreeze True
     CATIA.HSOSynchronized = True
     On Error GoTo Cleanup
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     sel.Clear
     sel.Search "CATProductSearch.Product,all"
     If sel.Count2 > 0 Then sel.VisProperties.SetShow 1
@@ -129,7 +129,7 @@ Public Sub Asmshow_onlySelChild_click()
 Cleanup:
     KCL.CatiaFreeze False
 End Sub
-Private Sub ShowWithParents(ByVal sel As Selection, ByVal vSaved As Variant)
+Private Sub ShowWithParents(ByVal sel As Object, ByVal vSaved As Variant)
     Dim i As Long, parentPrd As Object
     sel.Clear
     For i = LBound(vSaved) To UBound(vSaved)
@@ -156,7 +156,7 @@ Public Sub PrtHide_root_GS_click()
     If oprt Is Nothing Then Exit Sub
     KCL.CatiaFreeze True
     CATIA.HSOSynchronized = True
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     sel.Clear
     Dim itm As Object
     For Each itm In oprt.HybridBodies
@@ -202,7 +202,7 @@ Public Sub PrtShow_selGS_click()
     For i = LBound(vSaved) To UBound(vSaved)
         recurGEO2lst vSaved(i), mlst
     Next i
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     sel.Clear
     Dim itm As Variant
     For Each itm In mlst
@@ -222,7 +222,7 @@ Public Sub PrtShow_onlyselGS_Click()
     Set oprt = KCL.get_workPartDoc.part
     On Error GoTo 0
     If oprt Is Nothing Then Exit Sub
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     KCL.CatiaFreeze True
     CATIA.HSOSynchronized = True
     On Error GoTo Cleanup
@@ -272,7 +272,7 @@ End Sub
 ' 内部辅助函数
 ' ==============================================================================
 Private Function GetSavedSelection() As Variant
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     If sel.Count2 = 0 Then Exit Function
     Dim i As Long
     Dim oselArray() As Object

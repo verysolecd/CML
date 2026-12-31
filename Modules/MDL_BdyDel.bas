@@ -16,13 +16,13 @@ Option Explicit
 Private m_Doc        As Document
 Private m_workPrtDoc As PartDocument
 Private m_prt        As part
-Private m_Sel        As Selection
+Private m_Sel        As Object
 Private m_HSF        As HybridShapeFactory
 Private m_Bds        As bodies
 Private mWD          As Cls_DynaWD
 
 Private Const type_vol As String = "volume"
-Private Const mdlname  As String = "MDL_BdyDel"
+Private Const mdlname As String = "MDL_BdyDel"
 
 Sub delwithBody()
     If Not initVar() Then Exit Sub
@@ -209,7 +209,7 @@ Private Function recurBD2lst(ByVal bd As body, ByRef visited As Object, Optional
 End Function
 
 Private Sub delinlst(ByVal lst As Object)
-    Dim isel As Selection: Set isel = CATIA.ActiveDocument.Selection
+    Dim isel As Object: Set isel = CATIA.ActiveDocument.Selection
     isel.Clear
     KCL.CatiaFreeze True
     On Error Resume Next

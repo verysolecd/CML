@@ -9,7 +9,7 @@
 ' Version:       V5R18
 ' Reg. Settings: English (United States)
 ' ****************************************************************************
-Public ActiveDoc
+Public activeDoc
 Public sheets
 Public Sheet
 Public Views
@@ -179,7 +179,7 @@ Function GetContext()
   ' Find execution context
   Select Case TypeName(Sheet)
     Case "DrawingSheet"
-      Select Case TypeName(ActiveDoc)
+      Select Case TypeName(activeDoc)
         Case "DrawingDocument": GetContext = "DRW"
         Case "ProductDocument": GetContext = "SCH"
         Case Else: GetContext = "Unexpected"
@@ -226,7 +226,7 @@ Function CATInit()
  Set Sheet = targetsheet
  
   Set sheets = Sheet.Parent
-  Set ActiveDoc = sheets.Parent
+  Set activeDoc = sheets.Parent
   Set Views = Sheet.Views
   Set View = Views.item(2)        'Get the background view
   Set Texts = View.Texts
@@ -534,8 +534,8 @@ Sub CATTitleBlockText()
   ' Insert Text Attribute link on sheet's scale
   Set text = CreateTextAF("", GetOH() + 0.5 * (col(1) + col(2)) - 4, GetOV() + row(1), "TitleBlock_Text_Scale_1", catBottomCenter, 5)
   Select Case GetContext():
-    Case "LAY": text.InsertVariable 0, 0, ActiveDoc.part.GetItem("CATLayoutRoot").Parameters.item(ActiveDoc.part.GetItem("CATLayoutRoot").Name + "\" + Sheet.Name + "\ViewMakeUp2DL.1\Scale")
-    Case "DRW": text.InsertVariable 0, 0, ActiveDoc.DrawingRoot.Parameters.item("Drawing\" + Sheet.Name + "\ViewMakeUp.1\Scale")
+    Case "LAY": text.InsertVariable 0, 0, activeDoc.part.GetItem("CATLayoutRoot").Parameters.item(activeDoc.part.GetItem("CATLayoutRoot").Name + "\" + Sheet.Name + "\ViewMakeUp2DL.1\Scale")
+    Case "DRW": text.InsertVariable 0, 0, activeDoc.DrawingRoot.Parameters.item("Drawing\" + Sheet.Name + "\ViewMakeUp.1\Scale")
     Case Else: text.text = "XX"
   End Select
   CreateTextAF Text_04, GetOH() + col(2) + 1, GetOV() + row(2), "TitleBlock_Text_Weight", catTopLeft, 1.5

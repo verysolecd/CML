@@ -9,7 +9,7 @@ Option Explicit
 Private Const mdlname As String = "ASM_weldSel"
 
 Sub createWd()
-    Dim oDoc As Document, workPrtDoc As PartDocument, oprt As part, osel As Selection
+    Dim oDoc As Document, workPrtDoc As PartDocument, oprt As part, osel As Object
     If Not KCL.existWkPrt(oDoc, workPrtDoc, oprt, osel) Then Exit Sub
     ' 1. 支持“先选后点”与“先点后选”两种操作方式
     If osel.count = 0 Then

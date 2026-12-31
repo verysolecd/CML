@@ -114,7 +114,7 @@ Private Sub CaptureRecursive(ByVal targetPrd As Object, ByVal folderPath As Stri
     Dim children As Products: Set children = targetPrd.Products
     Dim cnt As Long: cnt = children.count
     If cnt = 0 Then Exit Sub
-    Dim sel As Selection: Set sel = CATIA.ActiveDocument.Selection
+    Dim sel As Object: Set sel = CATIA.ActiveDocument.Selection
     Dim visp As VisPropertySet: Set visp = sel.VisProperties
     ' 记录每个子节点的初始显隐状态（0=Shown, 1=Hidden），避免把原本隐藏的辅助件强制显示
     Dim origShow() As Long
